@@ -14,6 +14,7 @@ import androidx.work.WorkerParameters
 import com.ailisi.jinianri.JinianriApp
 import com.ailisi.jinianri.MainActivity
 import com.ailisi.jinianri.R
+import com.ailisi.jinianri.data.EventEntity
 import com.ailisi.jinianri.data.JinianriDatabase
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
@@ -33,6 +34,9 @@ class ReminderWorker(
         val today = LocalDate.now()
         val events = db.events().observeAll().first()
         for (event in events) {
+            // 经期条目的提醒由 PeriodReminderWorker 负责，这里跳过，
+            // 否则会按「每年重复」的口径算出一个错误的日期
+            if (event.kind == EventEntity.KIND_PERIOD) continue
             val remind = event.remindDaysBefore ?: continue
             val timing = DateEngine.timingOf(
                 dateEpochDay = event.dateEpochDay,

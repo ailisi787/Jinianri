@@ -53,6 +53,53 @@ data class EventEntity(
     val remindDaysBefore: Int? = null,
     /** 备注 */
     val note: String = "",
+    /** 条目类型：见 [KIND_EVENT] / [KIND_PERIOD] */
+    val kind: Int = KIND_EVENT,
+    /** 经期条目：手动周期长度（天）；0 = 按历史自动计算 */
+    val cycleLengthDays: Int = 0,
+    /** 经期条目：手动经期天数；0 = 按历史自动计算 */
+    val periodLengthDays: Int = 0,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis(),
+) {
+    companion object {
+        /** 普通纪念日 */
+        const val KIND_EVENT = 0
+
+        /** 经期：日期与计时由 PeriodEngine 计算，周期明细见 period_cycles 表 */
+        const val KIND_PERIOD = 1
+    }
+}
+
+/**
+ * 一次经期记录。
+ *
+ * 归属于一条 [EventEntity.kind] = [EventEntity.KIND_PERIOD] 的事件；
+ * 删除该事件时级联删除。日期用 epochDay 存储，与 [EventEntity.dateEpochDay] 一致。
+ */
+@Entity(
+    tableName = "period_cycles",
+    foreignKeys = [
+        ForeignKey(
+            entity = EventEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["eventId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [
+        Index("eventId"),
+        Index(value = ["eventId", "startEpochDay"], unique = true),
+    ]
+)
+data class PeriodCycleEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val eventId: Long,
+    /** 经期开始日（epochDay） */
+    val startEpochDay: Long,
+    /** 经期结束日（epochDay）；null = 进行中 */
+    val endEpochDay: Long? = null,
+    val note: String = "",
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
 )

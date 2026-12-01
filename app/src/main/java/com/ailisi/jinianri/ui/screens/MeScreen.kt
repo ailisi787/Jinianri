@@ -6,7 +6,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,7 +31,6 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Celebration
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
@@ -45,7 +43,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -58,17 +55,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.ailisi.jinianri.domain.festivalCount
 import com.ailisi.jinianri.ui.MainViewModel
 import com.ailisi.jinianri.ui.components.CardSurface
 import com.ailisi.jinianri.ui.components.GlassBackdrop
-import com.ailisi.jinianri.ui.components.eventIconOf
 import com.ailisi.jinianri.ui.theme.ThemePalettes
 import com.ailisi.jinianri.ui.theme.paletteOf
 
@@ -136,22 +130,14 @@ fun MeScreen(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            // 品牌微章
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    Icons.Filled.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(26.dp),
-                                )
-                            }
-                            Spacer(Modifier.width(14.dp))
+                            // 品牌标识：一个安静的小图标，不加色块
+                            Icon(
+                                Icons.Filled.AutoAwesome,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(26.dp),
+                            )
+                            Spacer(Modifier.width(13.dp))
                             Column {
                                 Text(
                                     "时光纪念日",
@@ -205,8 +191,8 @@ fun MeScreen(
                     Text(
                         "功能与偏好",
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(start = 6.dp, bottom = 8.dp),
                     )
                     CardSurface(
@@ -217,10 +203,8 @@ fun MeScreen(
                             val curPalette = paletteOf(themeKey)
                             SettingsRow(
                                 icon = Icons.Filled.Palette,
-                                iconColor = curPalette.primary,
-                                iconBg = curPalette.primary.copy(alpha = 0.12f),
                                 title = "主题配色",
-                                subtitle = "${curPalette.name} · ${curPalette.source}",
+                                subtitle = "${curPalette.name}，${curPalette.source}",
                                 onClick = { showThemePicker = true },
                                 trailing = {
                                     // 当前主题预览色块
@@ -243,68 +227,51 @@ fun MeScreen(
                                 },
                             )
                             HorizontalDivider(
-                                modifier = Modifier.padding(start = 62.dp),
+                                modifier = Modifier.padding(start = 49.dp),
                                 thickness = 0.5.dp,
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                             )
                             SettingsRow(
                                 icon = Icons.Filled.Category,
-                                iconColor = MaterialTheme.colorScheme.tertiary,
-                                iconBg = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.4f),
                                 title = "分类管理",
                                 subtitle = "新建、重命名、排序、删除分类（${categories.size} 个）",
                                 onClick = onOpenCategories,
                             )
                             HorizontalDivider(
-                                modifier = Modifier.padding(start = 62.dp),
+                                modifier = Modifier.padding(start = 49.dp),
                                 thickness = 0.5.dp,
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                             )
                             SettingsRow(
                                 icon = Icons.Filled.Celebration,
-                                iconColor = Color(0xFFE53935),
-                                iconBg = Color(0xFFE53935).copy(alpha = 0.12f),
                                 title = "节日导入",
                                 subtitle = "内置 $festivalCount 个节日，勾选后一键导入为「节日」",
                                 onClick = onOpenHolidayImport,
                             )
                             HorizontalDivider(
-                                modifier = Modifier.padding(start = 62.dp),
+                                modifier = Modifier.padding(start = 49.dp),
                                 thickness = 0.5.dp,
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                             )
                             SettingsRow(
                                 icon = Icons.Filled.Notifications,
-                                iconColor = MaterialTheme.colorScheme.primary,
-                                iconBg = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
                                 title = "通知提醒",
-                                subtitle = if (hasNotificationPermission) "已开启，纪念日前会准时收到提醒" else "未授权通知，点击立即开启",
+                                subtitle = if (hasNotificationPermission) "已开启，纪念日当天会收到提醒" else "未授权通知，点击立即开启",
                                 onClick = {
                                     if (Build.VERSION.SDK_INT >= 33 && !hasNotificationPermission) {
                                         permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                     }
                                 },
                                 trailing = {
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
+                                    Text(
+                                        if (hasNotificationPermission) "已开启" else "未开启",
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = if (hasNotificationPermission) {
-                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                                            MaterialTheme.colorScheme.primary
                                         } else {
-                                            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
+                                            MaterialTheme.colorScheme.error
                                         },
-                                    ) {
-                                        Text(
-                                            if (hasNotificationPermission) "已开启" else "未开启",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (hasNotificationPermission) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.error
-                                            },
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                        )
-                                    }
+                                    )
                                 },
                             )
                         }
@@ -316,8 +283,8 @@ fun MeScreen(
                     Text(
                         "关于与安全",
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(start = 6.dp, bottom = 8.dp),
                     )
                     CardSurface(
@@ -327,24 +294,22 @@ fun MeScreen(
                         Column {
                             SettingsRow(
                                 icon = Icons.Filled.Security,
-                                iconColor = MaterialTheme.colorScheme.primary,
-                                iconBg = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
                                 title = "纯净本地储存",
-                                subtitle = "数据仅加密存储于手机本地，零上传、零追踪",
+                                subtitle = "数据保存在本机，不联网上传；系统备份可在系统设置中关闭",
                                 onClick = {},
+                                clickable = false,
                             )
                             HorizontalDivider(
-                                modifier = Modifier.padding(start = 62.dp),
+                                modifier = Modifier.padding(start = 49.dp),
                                 thickness = 0.5.dp,
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                             )
                             SettingsRow(
                                 icon = Icons.Filled.Info,
-                                iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 title = "关于纪念日",
-                                subtitle = "版本 v${com.ailisi.jinianri.BuildConfig.VERSION_NAME} · Liquid & Frosted Glass",
+                                subtitle = "版本 v${com.ailisi.jinianri.BuildConfig.VERSION_NAME}",
                                 onClick = {},
+                                clickable = false,
                             )
                         }
                     }
@@ -377,8 +342,8 @@ private fun StatItem(count: String, label: String) {    Column(horizontalAlignme
         Text(
             count,
             style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
         )
         Spacer(Modifier.height(2.dp))
         Text(
@@ -507,34 +472,26 @@ private fun ThemePickerDialog(
 @Composable
 private fun SettingsRow(
     icon: ImageVector,
-    iconColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    iconBg: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     title: String,
     subtitle: String,
     onClick: () -> Unit,
+    clickable: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .then(if (clickable) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(iconBg),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = iconColor,
-                modifier = Modifier.size(20.dp),
-            )
-        }
+        // 所有设置项统一中性图标：一行一个彩色图标只会让页面像积木
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+            modifier = Modifier.size(19.dp),
+        )
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -554,12 +511,14 @@ private fun SettingsRow(
             Spacer(Modifier.width(10.dp))
             trailing()
         }
-        Spacer(Modifier.width(6.dp))
-        Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f),
-            modifier = Modifier.size(18.dp),
-        )
+        if (clickable) {
+            Spacer(Modifier.width(6.dp))
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f),
+                modifier = Modifier.size(18.dp),
+            )
+        }
     }
 }

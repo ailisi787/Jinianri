@@ -1,5 +1,6 @@
 package com.ailisi.jinianri.data
 
+import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 
 /** 数据仓库：事件与分类的统一入口 */
@@ -69,6 +70,82 @@ class JinianriRepository(private val db: JinianriDatabase) {    fun observeEvent
     }
 
     suspend fun countInCategory(categoryId: Long): Int = db.events().countInCategory(categoryId)
+
+    // ---------- 经期 ----------
+
+    fun observePeriodCycles(): Flow<List<PeriodCycleEntity>> = db.periodCycles().observeAll()
+
+    fun observePeriodCycles(eventId: Long): Flow<List<PeriodCycleEntity>> =
+        db.periodCycles().observeByEvent(eventId)
+
+    suspend fun periodCycles(eventId: Long): List<PeriodCycleEntity> =
+        db.periodCycles().byEvent(eventId)
+
+    /** 写入一条经期记录，并把所属事件的日期同步为最近一次开始日 */
+    suspend fun addPeriodCycle(cycle: PeriodCycleEntity): Long = db.withTransaction {
+        val id = db.periodCycles().insert(cycle.copy(updatedAt = now()))
+        syncEventDate(cycle.eventId)
+        id
+    }
+
+    suspend fun updatePeriodCycle(cycle: PeriodCycleEntity) = db.withTransaction {
+        db.periodCycles().update(cycle.copy(updatedAt = now()))
+        syncEventDate(cycle.eventId)
+    }
+
+    suspend fun deletePeriodCycle(cycle: PeriodCycleEntity) = db.withTransaction {
+        db.periodCycles().delete(cycle)
+        syncEventDate(cycle.eventId)
+    }
+
+    /**
+     * 开始一次经期。
+     *
+     * @param closePreviousAt 上一条未结束记录的结束日（epochDay）；null = 保持未结束
+     */
+    suspend fun startPeriod(eventId: Long, startEpochDay: Long, closePreviousAt: Long?): Long =
+        db.withTransaction {
+            if (closePreviousAt != null) {
+                db.periodCycles().byEvent(eventId)
+                    .filter { it.endEpochDay == null && it.startEpochDay < startEpochDay }
+                    .forEach {
+                        db.periodCycles().update(
+                            it.copy(endEpochDay = closePreviousAt, updatedAt = now())
+                        )
+                    }
+            }
+            val id = db.periodCycles().insert(
+                PeriodCycleEntity(eventId = eventId, startEpochDay = startEpochDay)
+            )
+            syncEventDate(eventId)
+            id
+        }
+
+    /** 结束当前未结束的经期记录；没有可结束的记录时返回 false */
+    suspend fun endPeriod(eventId: Long, endEpochDay: Long): Boolean = db.withTransaction {
+        val open = db.periodCycles().byEvent(eventId)
+            .filter { it.endEpochDay == null && it.startEpochDay <= endEpochDay }
+            .maxByOrNull { it.startEpochDay } ?: return@withTransaction false
+        db.periodCycles().update(open.copy(endEpochDay = endEpochDay, updatedAt = now()))
+        true
+    }
+
+    /**
+     * 把事件日期同步为最近一次经期开始日。
+     * 首页排序与农历页的事件点读的都是 dateEpochDay，不同步会停在旧日期。
+     */
+    private suspend fun syncEventDate(eventId: Long) {
+        val latest = db.periodCycles().byEvent(eventId).maxByOrNull { it.startEpochDay } ?: return
+        db.events().byId(eventId)?.let { event ->
+            if (event.dateEpochDay != latest.startEpochDay) {
+                db.events().update(
+                    event.copy(dateEpochDay = latest.startEpochDay, updatedAt = now())
+                )
+            }
+        }
+    }
+
+    private fun now(): Long = System.currentTimeMillis()
 
     companion object {
         /** 节日导入落到的分类名 */

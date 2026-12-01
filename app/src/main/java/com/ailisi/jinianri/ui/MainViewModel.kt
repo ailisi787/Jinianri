@@ -7,8 +7,14 @@ import androidx.lifecycle.viewModelScope
 import com.ailisi.jinianri.JinianriApp
 import com.ailisi.jinianri.data.CategoryEntity
 import com.ailisi.jinianri.data.EventEntity
+import com.ailisi.jinianri.data.PeriodCycleEntity
 import com.ailisi.jinianri.domain.DateEngine
 import com.ailisi.jinianri.domain.Festival
+import com.ailisi.jinianri.domain.PeriodCycle
+import com.ailisi.jinianri.domain.PeriodEngine
+import com.ailisi.jinianri.domain.PeriodPrediction
+import com.ailisi.jinianri.domain.PeriodRules
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -17,6 +23,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /** 首页列表项：事件 + 计算好的时间信息 */
 data class EventCard(
@@ -25,6 +32,8 @@ data class EventCard(
     val daysUntil: Long,
     val daysSince: Long,
     val isToday: Boolean,
+    /** 经期条目的预测状态；普通条目为 null */
+    val period: PeriodPrediction? = null,
 )
 
 /** 分类 + 事件数量 */
@@ -90,26 +99,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val cards: StateFlow<List<EventCard>> =
         combine(
             repo.observeEvents(),
+            repo.observePeriodCycles(),
             _today,
-        ) { events, today ->
+        ) { events, periodCycles, today ->
+            val cyclesByEvent = periodCycles.groupBy { it.eventId }
             events.map { event ->
-                val timing = DateEngine.timingOf(
-                    dateEpochDay = event.dateEpochDay,
-                    repeatYearly = event.repeatYearly,
-                    isLunar = event.isLunar,
-                    lunarMonth = event.lunarMonth,
-                    lunarDay = event.lunarDay,
-                    rule = event.rule,
-                    today = today,
-                )
-                EventCard(
-                    event = event,
-                    nextDate = timing.nextDate,
-                    daysUntil = timing.daysUntil,
-                    daysSince = timing.daysSince,
-                    // 单次事件在今天也是「就是今天」，与详情页口径保持一致
-                    isToday = timing.daysUntil == 0L,
-                )
+                toCard(event, cyclesByEvent[event.id].orEmpty(), today)
             }.sortedWith(
                 compareBy(
                     { it.event.sortOrder ?: Int.MAX_VALUE },
@@ -119,6 +114,48 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             )
         }.onEach { _loaded.value = true }
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** 普通事件走 DateEngine；经期条目走 PeriodEngine（日期由周期记录推算） */
+    private fun toCard(
+        event: EventEntity,
+        cycles: List<PeriodCycleEntity>,
+        today: LocalDate,
+    ): EventCard {
+        if (event.kind == EventEntity.KIND_PERIOD) {
+            val prediction = PeriodEngine.predict(
+                cycles = cycles.map { PeriodCycle(it.startEpochDay, it.endEpochDay) },
+                today = today,
+                manualCycleDays = event.cycleLengthDays,
+                manualPeriodDays = event.periodLengthDays,
+            )
+            val expected = prediction.expectedStart
+            return EventCard(
+                event = event,
+                nextDate = expected ?: today,
+                daysUntil = expected?.let { ChronoUnit.DAYS.between(today, it) } ?: 0L,
+                daysSince = prediction.ongoingDay,
+                isToday = prediction.ongoing || expected == today,
+                period = prediction,
+            )
+        }
+        val timing = DateEngine.timingOf(
+            dateEpochDay = event.dateEpochDay,
+            repeatYearly = event.repeatYearly,
+            isLunar = event.isLunar,
+            lunarMonth = event.lunarMonth,
+            lunarDay = event.lunarDay,
+            rule = event.rule,
+            today = today,
+        )
+        return EventCard(
+            event = event,
+            nextDate = timing.nextDate,
+            daysUntil = timing.daysUntil,
+            daysSince = timing.daysSince,
+            // 单次事件在今天也是「就是今天」，与详情页口径保持一致
+            isToday = timing.daysUntil == 0L,
+        )
+    }
 
     /** 筛选后的卡片：分类过滤 + 搜索 */
     val filteredCards: StateFlow<List<EventCard>> =
@@ -210,6 +247,183 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun updateEvent(event: EventEntity) {
         viewModelScope.launch { repo.updateEvent(event) }
+    }
+
+    // ---------- 经期 ----------
+
+    /** 所有经期记录（数据量很小，首页预测需要一次取全） */
+    val periodCycles: StateFlow<List<PeriodCycleEntity>> =
+        repo.observePeriodCycles().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    fun observePeriodCycles(eventId: Long): Flow<List<PeriodCycleEntity>> =
+        repo.observePeriodCycles(eventId)
+
+    /** 经期详情是否展示排卵 / 易孕期（默认展示） */
+    private val _showPeriodFertility = MutableStateFlow(
+        uiPrefs.getBoolean("period_show_fertility", true)
+    )
+    val showPeriodFertility: StateFlow<Boolean> = _showPeriodFertility
+
+    fun setPeriodFertilityVisible(visible: Boolean) {
+        _showPeriodFertility.value = visible
+        uiPrefs.edit().putBoolean("period_show_fertility", visible).apply()
+    }
+
+    /** 新建经期条目：事件 + 第一条周期记录 */
+    fun addPeriodEvent(event: EventEntity, firstStart: LocalDate, onDone: (Long) -> Unit = {}) {
+        viewModelScope.launch {
+            try {
+                val id = repo.addEvent(event.copy(dateEpochDay = firstStart.toEpochDay()))
+                repo.addPeriodCycle(
+                    PeriodCycleEntity(eventId = id, startEpochDay = firstStart.toEpochDay())
+                )
+                onDone(id)
+            } catch (e: Exception) {
+                // 写入失败时不要让异常冒到主线程把进程带崩
+                onDone(-1L)
+            }
+        }
+    }
+
+    /**
+     * 记录一次经期开始。
+     *
+     * @param closePrevious 上一条未结束时是否确认收尾（结束日 = 开始日前一天）
+     */
+    fun recordPeriodStart(
+        eventId: Long,
+        start: LocalDate = LocalDate.now(),
+        closePrevious: Boolean = false,
+        onResult: (String?) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            if (start.isAfter(_today.value)) {
+                onResult("开始日期不能晚于今天")
+                return@launch
+            }
+            val existing = repo.periodCycles(eventId)
+            if (existing.any { it.startEpochDay == start.toEpochDay() }) {
+                onResult("这一天已经有记录了")
+                return@launch
+            }
+            val open = existing.filter { it.endEpochDay == null }.maxByOrNull { it.startEpochDay }
+            if (open != null) {
+                if (start.toEpochDay() <= open.startEpochDay) {
+                    onResult("开始日期不能早于未结束的记录")
+                    return@launch
+                }
+                if (!closePrevious) {
+                    onResult("还有一条未结束的记录，请先结束它")
+                    return@launch
+                }
+            }
+            // 与已有记录做完整校验：不能从一段已记录的经期里重新开始（正在收尾的那条不算）
+            val others = existing
+                .filter { it.id != open?.id }
+                .map { PeriodCycle(it.startEpochDay, it.endEpochDay) }
+            val error = PeriodRules.validate(start, null, others, _today.value)
+            if (error != null) {
+                onResult(error)
+                return@launch
+            }
+            val closeAt = open?.let { start.minusDays(1).toEpochDay() }
+            try {
+                repo.startPeriod(eventId, start.toEpochDay(), closeAt)
+            } catch (e: Exception) {
+                onResult("保存失败，请重试")
+                return@launch
+            }
+            onResult(null)
+        }
+    }
+
+    fun recordPeriodEnd(
+        eventId: Long,
+        end: LocalDate = LocalDate.now(),
+        onResult: (String?) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            if (end.isAfter(_today.value)) {
+                onResult("结束日期不能晚于今天")
+                return@launch
+            }
+            val ok = try {
+                repo.endPeriod(eventId, end.toEpochDay())
+            } catch (e: Exception) {
+                onResult("保存失败，请重试")
+                return@launch
+            }
+            onResult(if (ok) null else "没有进行中的记录")
+        }
+    }
+
+    /** 手动补记一条完整记录（日历里选择日期用） */
+    fun addPeriodCycle(
+        eventId: Long,
+        start: LocalDate,
+        end: LocalDate?,
+        note: String = "",
+        onResult: (String?) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            val existing = repo.periodCycles(eventId)
+                .map { PeriodCycle(it.startEpochDay, it.endEpochDay) }
+            val error = PeriodRules.validate(start, end, existing, _today.value)
+            if (error != null) {
+                onResult(error)
+                return@launch
+            }
+            try {
+                repo.addPeriodCycle(
+                    PeriodCycleEntity(
+                        eventId = eventId,
+                        startEpochDay = start.toEpochDay(),
+                        endEpochDay = end?.toEpochDay(),
+                        note = note,
+                    )
+                )
+            } catch (e: Exception) {
+                onResult("保存失败，请重试")
+                return@launch
+            }
+            onResult(null)
+        }
+    }
+
+    fun updatePeriodCycle(
+        original: PeriodCycleEntity,
+        start: LocalDate,
+        end: LocalDate?,
+        note: String = "",
+        onResult: (String?) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            val existing = repo.periodCycles(original.eventId)
+                .map { PeriodCycle(it.startEpochDay, it.endEpochDay) }
+            val editing = PeriodCycle(original.startEpochDay, original.endEpochDay)
+            val error = PeriodRules.validate(start, end, existing, _today.value, editing)
+            if (error != null) {
+                onResult(error)
+                return@launch
+            }
+            try {
+                repo.updatePeriodCycle(
+                    original.copy(
+                        startEpochDay = start.toEpochDay(),
+                        endEpochDay = end?.toEpochDay(),
+                        note = note,
+                    )
+                )
+            } catch (e: Exception) {
+                onResult("保存失败，请重试")
+                return@launch
+            }
+            onResult(null)
+        }
+    }
+
+    fun deletePeriodCycle(cycle: PeriodCycleEntity) {
+        viewModelScope.launch { repo.deletePeriodCycle(cycle) }
     }
 
     fun deleteEvent(event: EventEntity) {

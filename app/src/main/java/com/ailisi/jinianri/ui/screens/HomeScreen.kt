@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -71,7 +70,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -97,7 +95,7 @@ import com.ailisi.jinianri.ui.components.LocalBackdrop
 import com.ailisi.jinianri.ui.components.colorOf
 import com.ailisi.jinianri.ui.components.eventIconOf
 import com.ailisi.jinianri.ui.components.iconOf
-import com.ailisi.jinianri.ui.components.LiquidGlassBox
+import com.ailisi.jinianri.ui.theme.AppHairline
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
@@ -107,7 +105,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
-import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -208,27 +205,21 @@ fun HomeScreen(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Spacer(Modifier.width(8.dp))
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                            ) {
-                                Text(
-                                    // 还没读到数据时不要显示 0，否则看起来像数据丢了
-                                    text = if (loaded) "${cards.size}" else "—",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                )
-                            }
+                            Text(
+                                // 还没读到数据时不要显示 0，否则看起来像数据丢了
+                                text = if (loaded) "${cards.size}" else "—",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.outline,
+                                modifier = Modifier.padding(bottom = 3.dp),
+                            )
                         }
                     }
 
                     // 视图模式切换小胶囊：液态玻璃材质
-                    LiquidGlassBox(
-                        shape = RoundedCornerShape(16.dp),
-                        tintColor = Color.White.copy(alpha = 0.72f),
-                        lensStrength = 8.dp,
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color.White,
+                        border = BorderStroke(0.8.dp, AppHairline),
                     ) {
                         Row(
                             modifier = Modifier.padding(3.dp),
@@ -415,11 +406,12 @@ private fun SearchField(
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LiquidGlassBox(
+    // 内容区用实色输入框：玻璃只留给悬浮件
+    Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        tintColor = Color.White.copy(alpha = 0.75f),
-        lensStrength = 10.dp,
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White,
+        border = BorderStroke(0.8.dp, AppHairline),
     ) {
         Row(
             modifier = Modifier
@@ -511,11 +503,10 @@ private fun CategoryChip(
     dotColor: Color? = null,
     onClick: () -> Unit,
 ) {
-    LiquidGlassBox(
+    Surface(
         shape = RoundedCornerShape(16.dp),
-        tintColor = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.88f)
-                    else Color.White.copy(alpha = 0.72f),
-        lensStrength = 8.dp,
+        color = if (selected) MaterialTheme.colorScheme.primary else Color.White,
+        border = if (selected) null else BorderStroke(0.8.dp, AppHairline),
         onClick = onClick,
     ) {
         Row(
@@ -525,7 +516,7 @@ private fun CategoryChip(
             if (dotColor != null) {
                 Box(
                     modifier = Modifier
-                        .size(8.dp)
+                        .size(7.dp)
                         .clip(CircleShape)
                         .background(if (selected) Color.White else dotColor),
                 )
@@ -534,7 +525,7 @@ private fun CategoryChip(
             Text(
                 label,
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (selected) MaterialTheme.colorScheme.onPrimary
                 else MaterialTheme.colorScheme.onSurface,
             )
@@ -550,19 +541,31 @@ private fun EventRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     glassLift: Float = 0f,
+    glass: Boolean = false,
 ) {
+    // 经期条目：同一张卡片，内容换成经期状态
+    if (card.period != null) {
+        PeriodRow(
+            card = card,
+            onClick = onClick,
+            modifier = modifier,
+            glassLift = glassLift,
+            glass = glass,
+        )
+        return
+    }
     val category = categories.firstOrNull { it.id == card.event.categoryId }
-    val catColor = colorOf(category?.color ?: 0xFF6750A4)
+    val catColor = category?.let { colorOf(it.color) } ?: MaterialTheme.colorScheme.primary
     val eventIcon = eventIconOf(card.event.iconKey)
     val isPast = !card.event.countUp && card.daysUntil < 0
     val number = if (card.event.countUp) card.daysSince else abs(card.daysUntil)
 
     CardSurface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
         containerColor = Color.White,
-        borderColor = Color(0xFFEBECEF),
+        borderColor = AppHairline,
         onClick = onClick,
+        enableGlass = glass,
         glassLift = glassLift,
     ) {
         Row(
@@ -571,33 +574,29 @@ private fun EventRow(
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // 图标
+            // 图标直接放在纸面上，不加色块底
             Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(13.dp))
-                    .background(catColor.copy(alpha = 0.08f)),
+                modifier = Modifier.size(34.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 if (eventIcon != null) {
                     Image(
                         painter = painterResource(eventIcon.resId),
                         contentDescription = eventIcon.label,
-                        modifier = Modifier.size(32.dp),
+                        modifier = Modifier.size(28.dp),
                     )
                 } else {
                     Icon(
                         imageVector = iconOf(category?.icon ?: "category"),
                         contentDescription = null,
-                        tint = catColor,
-                        modifier = Modifier.size(21.dp),
+                        tint = catColor.copy(alpha = 0.85f),
+                        modifier = Modifier.size(19.dp),
                     )
                 }
             }
 
-            Spacer(Modifier.width(13.dp))
+            Spacer(Modifier.width(12.dp))
 
-            // 标题与次要信息
             Column(Modifier.weight(1f)) {
                 Text(
                     text = card.event.title,
@@ -610,64 +609,62 @@ private fun EventRow(
                 Spacer(Modifier.height(3.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (category != null) {
+                        Box(
+                            Modifier
+                                .size(5.dp)
+                                .clip(CircleShape)
+                                .background(catColor.copy(alpha = 0.85f))
+                        )
+                        Spacer(Modifier.width(5.dp))
                         Text(
                             text = category.name,
                             style = MaterialTheme.typography.labelSmall,
-                            color = catColor,
-                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Spacer(Modifier.width(6.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(3.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFFD1D5DB))
-                        )
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.width(10.dp))
                     }
                     Text(
-                        text = gridDateTextOf(card),
+                        text = buildString {
+                            append(gridDateTextOf(card))
+                            if (card.event.repeatYearly) append("，每年")
+                        },
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.outline,
                     )
                 }
             }
 
             Spacer(Modifier.width(10.dp))
 
-            // 右侧天数倒计胶囊
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = if (card.isToday) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
-                else catColor.copy(alpha = 0.08f),
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    if (card.isToday) {
+            // 天数用纯文字，不再套色块胶囊
+            if (card.isToday) {
+                Text(
+                    text = "今天",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            } else {
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = if (card.event.countUp) "已" else if (isPast) "已过" else "还有",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 10.sp,
+                    )
+                    Row(verticalAlignment = Alignment.Bottom) {
                         Text(
-                            text = "🎉",
-                            fontSize = 13.sp,
+                            text = "$number",
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
+                        Spacer(Modifier.width(2.dp))
                         Text(
-                            text = "今天",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    } else {
-                        Text(
-                            text = if (card.event.countUp) "已" else if (isPast) "已过" else "还有",
+                            text = "天",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 10.sp,
-                        )
-                        Text(
-                            text = "$number 天",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = catColor,
+                            modifier = Modifier.padding(bottom = 2.dp),
                         )
                     }
                 }
@@ -684,19 +681,31 @@ private fun EventGridCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     glassLift: Float = 0f,
+    glass: Boolean = false,
 ) {
+    // 经期条目：同一张卡片，内容换成经期状态
+    if (card.period != null) {
+        PeriodGridCard(
+            card = card,
+            onClick = onClick,
+            modifier = modifier,
+            glassLift = glassLift,
+            glass = glass,
+        )
+        return
+    }
     val category = categories.firstOrNull { it.id == card.event.categoryId }
-    val catColor = colorOf(category?.color ?: 0xFF6750A4)
+    val catColor = category?.let { colorOf(it.color) } ?: MaterialTheme.colorScheme.primary
     val eventIcon = eventIconOf(card.event.iconKey)
     val isPast = !card.event.countUp && card.daysUntil < 0
     val number = if (card.event.countUp) card.daysSince else abs(card.daysUntil)
 
     CardSurface(
-        shape = RoundedCornerShape(18.dp),
         containerColor = Color.White,
-        borderColor = Color(0xFFEBECEF),
+        borderColor = AppHairline,
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
+        enableGlass = glass,
         glassLift = glassLift,
     ) {
         Column(
@@ -704,127 +713,101 @@ private fun EventGridCard(
                 .fillMaxWidth()
                 .padding(14.dp)
         ) {
-                // 顶栏：分类小徽章与重复标记
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (category != null) {
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = catColor.copy(alpha = 0.08f),
-                        ) {
-                            Text(
-                                text = category.name,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Medium,
-                                color = catColor,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                fontSize = 11.sp,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.weight(1f))
-                    if (card.event.repeatYearly) {
-                        Icon(
-                            Icons.Filled.Repeat,
-                            contentDescription = "每年重复",
-                            tint = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f),
-                            modifier = Modifier.size(13.dp),
-                        )
-                    }
+            // 顶栏：分类圆点 + 名称，图标直接放在纸面上
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (category != null) {
+                    Box(
+                        Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(catColor.copy(alpha = 0.85f))
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = category.name,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Text(
+                        text = "未分类",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline,
+                    )
                 }
+                Spacer(Modifier.weight(1f))
+                if (eventIcon != null) {
+                    Image(
+                        painter = painterResource(eventIcon.resId),
+                        contentDescription = eventIcon.label,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
 
-                Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
 
-                // 标题
+            Text(
+                text = card.event.title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            if (card.isToday) {
                 Text(
-                    text = card.event.title,
-                    style = MaterialTheme.typography.titleSmall,
+                    text = "今天",
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.primary,
                 )
-
-                Spacer(Modifier.height(8.dp))
-
-                // 数字 + Emoji 图标（底部行）
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        if (card.isToday) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = catColor.copy(alpha = 0.10f),
-                            ) {
-                                Text(
-                                    text = "今天 🎉",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = catColor,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                )
-                            }
-                        } else {
-                            Text(
-                                text = if (card.event.countUp) "已经" else if (isPast) "已过去" else "还有",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 11.sp,
-                            )
-                            Row(verticalAlignment = Alignment.Bottom) {
-                                Text(
-                                    text = "$number",
-                                    fontSize = 32.sp,
-                                    lineHeight = 34.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = catColor,
-                                )
-                                Spacer(Modifier.width(2.dp))
-                                Text(
-                                    text = "天",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(bottom = 4.dp),
-                                )
-                            }
-                        }
-                    }
-
-                    if (eventIcon != null) {
-                        Box(
-                            modifier = Modifier
-                                .size(46.dp)
-                                .clip(RoundedCornerShape(13.dp))
-                                .background(catColor.copy(alpha = 0.08f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Image(
-                                painter = painterResource(eventIcon.resId),
-                                contentDescription = eventIcon.label,
-                                modifier = Modifier.size(32.dp),
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(8.dp))
-
-                // 脚注日期
+            } else {
                 Text(
-                    text = gridDateTextOf(card),
+                    text = if (card.event.countUp) "已经" else if (isPast) "已过去" else "还有",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 11.sp,
                 )
+                Spacer(Modifier.height(1.dp))
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = "$number",
+                        fontSize = 30.sp,
+                        lineHeight = 32.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.width(3.dp))
+                    Text(
+                        text = "天",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 4.dp),
+                    )
+                }
             }
+
+            Spacer(Modifier.height(8.dp))
+
+            Text(
+                text = buildString {
+                    append(gridDateTextOf(card))
+                    if (card.event.repeatYearly) append("，每年")
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.outline,
+                fontSize = 11.sp,
+            )
         }
     }
-
+}
 
 /** 卡片脚注：农历事件显示农历，其余显示目标公历日期 */
 private fun gridDateTextOf(card: EventCard): String {
@@ -853,19 +836,11 @@ private fun EmptyHint(hasQuery: Boolean, onAdd: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        // 大 Emoji 圆形容器
-        Box(
-            modifier = Modifier
-                .size(88.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = if (hasQuery) "🔍" else "📅",
-                fontSize = 40.sp,
-            )
-        }
+        // Emoji 直接放在纸面上
+        Text(
+            text = if (hasQuery) "🔍" else "📅",
+            fontSize = 40.sp,
+        )
         Spacer(Modifier.height(20.dp))
         Text(
             text = if (hasQuery) "未找到匹配的纪念日" else "还没有纪念日",
@@ -1233,12 +1208,14 @@ private fun CardDragOverlay(
                 .offset { IntOffset(topLeft.x.roundToInt(), topLeft.y.roundToInt()) }
                 .size(dragWidth, dragHeight)
         ) {
+            // 拖动中的卡片是悬浮件：这里才启用液态玻璃折射
             if (cardMode) {
                 EventGridCard(
                     card = card,
                     categories = categories,
                     onClick = {},
                     glassLift = lift,
+                    glass = true,
                 )
             } else {
                 EventRow(
@@ -1246,6 +1223,7 @@ private fun CardDragOverlay(
                     categories = categories,
                     onClick = {},
                     glassLift = lift,
+                    glass = true,
                 )
             }
         }

@@ -6,18 +6,16 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 @Database(
-    entities = [EventEntity::class, CategoryEntity::class],
-    version = 4,
+    entities = [EventEntity::class, CategoryEntity::class, PeriodCycleEntity::class],
+    version = 5,
     exportSchema = false
 )
 abstract class JinianriDatabase : RoomDatabase() {
     abstract fun events(): EventDao
     abstract fun categories(): CategoryDao
+    abstract fun periodCycles(): PeriodCycleDao
 
     companion object {
         /** 未分类的系统分类 id 固定为 1 */
@@ -44,6 +42,41 @@ abstract class JinianriDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v4 -> v5：经期记录。
+         *
+         * events 新增条目类型与经期默认值；新增 period_cycles 表。
+         * 建表 SQL 与 Room 生成的一致（exportSchema = false，无法从 schema JSON 比对，
+         * 改这里之前先编译一次，对照 JinianriDatabase_Impl.kt 的 createAllTables）。
+         */
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `events` ADD COLUMN `kind` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `events` ADD COLUMN `cycleLengthDays` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `events` ADD COLUMN `periodLengthDays` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `period_cycles` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`eventId` INTEGER NOT NULL, " +
+                        "`startEpochDay` INTEGER NOT NULL, " +
+                        "`endEpochDay` INTEGER, " +
+                        "`note` TEXT NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL, " +
+                        "`updatedAt` INTEGER NOT NULL, " +
+                        "FOREIGN KEY(`eventId`) REFERENCES `events`(`id`) " +
+                        "ON UPDATE NO ACTION ON DELETE CASCADE )"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_period_cycles_eventId` " +
+                        "ON `period_cycles` (`eventId`)"
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_period_cycles_eventId_startEpochDay` " +
+                        "ON `period_cycles` (`eventId`, `startEpochDay`)"
+                )
+            }
+        }
+
         @Volatile
         private var instance: JinianriDatabase? = null
 
@@ -54,7 +87,7 @@ abstract class JinianriDatabase : RoomDatabase() {
 
         private fun build(context: Context): JinianriDatabase =
             Room.databaseBuilder(context, JinianriDatabase::class.java, "jinianri.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .addCallback(object : RoomDatabase.Callback() {
                     /**
                      * 每次打开数据库前先把 WAL 合并回主库并清空 WAL。

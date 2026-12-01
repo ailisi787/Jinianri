@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.os.Build
 import com.ailisi.jinianri.data.JinianriDatabase
 import com.ailisi.jinianri.data.JinianriRepository
+import com.ailisi.jinianri.domain.PeriodReminderWorker
 import com.ailisi.jinianri.domain.ReminderWorker
 
 class JinianriApp : Application() {
@@ -26,11 +27,24 @@ class JinianriApp : Application() {
                 description = "纪念日与生日的提前提醒"
             }
             manager.createNotificationChannel(channel)
+            // 经期提醒用独立的中性频道：频道名在系统设置里任何人都看得到
+            val periodChannel = NotificationChannel(
+                PERIOD_CHANNEL_ID,
+                "健康提醒",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "经期预测提醒"
+            }
+            manager.createNotificationChannel(periodChannel)
         }
         ReminderWorker.schedule(this)
+        PeriodReminderWorker.schedule(this)
     }
 
     companion object {
         const val REMINDER_CHANNEL_ID = "jinianri_reminders"
+
+        /** 经期提醒频道（中性名称，不含「经期」字样） */
+        const val PERIOD_CHANNEL_ID = "jinianri_period_reminders"
     }
 }

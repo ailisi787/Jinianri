@@ -39,22 +39,28 @@ val ThemePalettes: List<ThemePalette> = listOf(
 fun paletteOf(key: String?): ThemePalette =
     ThemePalettes.firstOrNull { it.key == key } ?: ThemePalettes.first()
 
-/** 中性底色：温润微白、精致细浅描边（不随配色变化） */
+/**
+ * 中性底色：暖白纸面 + 暖灰墨色。
+ *
+ * 之前是偏冷的蓝灰（#F9FAFC / #16191D）配彩色光斑背景，整体更像「生成的界面」。
+ * 改成偏暖的中性色后，彩色只剩主题主色和分类小圆点，页面安静下来。
+ */
 internal val BaseLightColors: ColorScheme = lightColorScheme(
-    background = Color(0xFFF9FAFC),
-    onBackground = Color(0xFF14171A),
+    background = Color(0xFFF7F6F3),
+    onBackground = Color(0xFF1B1A18),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF16191D),
-    surfaceVariant = Color(0xFFF1F3F7),
-    onSurfaceVariant = Color(0xFF656F7D),
+    onSurface = Color(0xFF1B1A18),
+    surfaceVariant = Color(0xFFF2F0EB),
+    // 小字号文本要过 WCAG AA（≥4.5:1）：次级文字比原来再深一点
+    onSurfaceVariant = Color(0xFF5F5A53),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF7F8FA),
-    surfaceContainer = Color(0xFFEFF1F5),
-    surfaceContainerHigh = Color(0xFFE8EBF0),
-    surfaceContainerHighest = Color(0xFFDFE3EA),
-    outline = Color(0xFF8C96A5),
-    outlineVariant = Color(0xFFE5E8EE),
-    error = Color(0xFFBA1A1A),
+    surfaceContainerLow = Color(0xFFFAF9F6),
+    surfaceContainer = Color(0xFFF2F0EB),
+    surfaceContainerHigh = Color(0xFFEBE8E2),
+    surfaceContainerHighest = Color(0xFFE4E1DA),
+    outline = Color(0xFF7A746B),
+    outlineVariant = Color(0xFFE7E4DD),
+    error = Color(0xFFB3261E),
     onError = Color(0xFFFFFFFF),
     errorContainer = Color(0xFFFFDAD6),
     onErrorContainer = Color(0xFF410002),

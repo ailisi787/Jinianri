@@ -1,5 +1,6 @@
 package com.ailisi.jinianri
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -40,11 +41,15 @@ import com.ailisi.jinianri.ui.theme.JinianriTheme
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.Serializable
 
 class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
+
+    /** 应用已在前台时，通知点击带来的 eventId（onCreate 之后不会再走初始值） */
+    private val pendingEventId = MutableStateFlow(-1L)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,9 +60,16 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeKey by viewModel.themeKey.collectAsState()
             JinianriTheme(themeKey = themeKey) {
-                JinianriNav(viewModel, initialEventId)
+                JinianriNav(viewModel, initialEventId, pendingEventId)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val id = intent.getLongExtra("eventId", -1L)
+        if (id > 0) pendingEventId.value = id
     }
 }
 
@@ -83,7 +95,11 @@ data class EditorRoute(val eventId: Long = -1L, val presetCategoryId: Long = -1L
 data class DetailRoute(val eventId: Long)
 
 @Composable
-private fun JinianriNav(viewModel: MainViewModel, initialEventId: Long) {
+private fun JinianriNav(
+    viewModel: MainViewModel,
+    initialEventId: Long,
+    pendingEventId: MutableStateFlow<Long>,
+) {
     val navController = rememberNavController()
 
     /**
@@ -107,6 +123,15 @@ private fun JinianriNav(viewModel: MainViewModel, initialEventId: Long) {
     LaunchedEffect(initialEventId) {
         if (initialEventId > 0) {
             navController.navigate(DetailRoute(initialEventId))
+        }
+    }
+
+    // 应用已在前台时点通知：onNewIntent 里写入 eventId，这里负责导航
+    val pendingEvent by pendingEventId.collectAsState()
+    LaunchedEffect(pendingEvent) {
+        if (pendingEvent > 0) {
+            navController.navigate(DetailRoute(pendingEvent)) { launchSingleTop = true }
+            pendingEventId.value = -1L
         }
     }
 

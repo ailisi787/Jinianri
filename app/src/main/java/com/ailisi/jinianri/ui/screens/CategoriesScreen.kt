@@ -1,8 +1,6 @@
 package com.ailisi.jinianri.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -33,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -46,17 +42,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ailisi.jinianri.data.CategoryEntity
 import com.ailisi.jinianri.ui.MainViewModel
 import com.ailisi.jinianri.ui.components.CardSurface
 import com.ailisi.jinianri.ui.components.GlassBackdrop
 import com.ailisi.jinianri.ui.components.colorOf
 import com.ailisi.jinianri.ui.components.iconOf
+import com.ailisi.jinianri.ui.theme.AppHairline
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -125,7 +120,7 @@ fun CategoriesScreen(
                     CardSurface(
                         shape = RoundedCornerShape(18.dp),
                         containerColor = Color.White,
-                        borderColor = Color(0xFFEBECEF),
+                        borderColor = AppHairline,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -134,53 +129,37 @@ fun CategoriesScreen(
                                 .padding(horizontal = 16.dp, vertical = 13.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            // 分类彩色图标方块
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(catColor),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    iconOf(category.icon),
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
+                            // 分类图标：直接用分类色，不加色块
+                            Icon(
+                                iconOf(category.icon),
+                                contentDescription = null,
+                                tint = catColor,
+                                modifier = Modifier.size(20.dp),
+                            )
                             Spacer(Modifier.width(14.dp))
                             Column(Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
                                         category.name,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
                                     )
                                     if (category.isSystem) {
                                         Spacer(Modifier.width(6.dp))
                                         Icon(
                                             Icons.Filled.Lock,
                                             contentDescription = "系统分类",
-                                            modifier = Modifier.size(14.dp),
+                                            modifier = Modifier.size(13.dp),
                                             tint = MaterialTheme.colorScheme.outline,
                                         )
                                     }
                                 }
-                                Spacer(Modifier.height(4.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = catColor.copy(alpha = 0.12f),
-                                ) {
-                                    Text(
-                                        "$count 个纪念日",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = catColor,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 11.sp,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                    )
-                                }
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    "$count 个纪念日",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                             if (!category.isSystem) {
                                 // 排序与编辑操作区
@@ -193,6 +172,7 @@ fun CategoriesScreen(
                                         Icon(
                                             Icons.Filled.KeyboardArrowUp,
                                             contentDescription = "上移",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                                             modifier = Modifier.size(18.dp),
                                         )
                                     }
@@ -204,6 +184,7 @@ fun CategoriesScreen(
                                         Icon(
                                             Icons.Filled.KeyboardArrowDown,
                                             contentDescription = "下移",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                                             modifier = Modifier.size(18.dp),
                                         )
                                     }
@@ -214,6 +195,7 @@ fun CategoriesScreen(
                                         Icon(
                                             Icons.Filled.Edit,
                                             contentDescription = "编辑",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                                             modifier = Modifier.size(18.dp),
                                         )
                                     }
@@ -224,7 +206,7 @@ fun CategoriesScreen(
                                         Icon(
                                             Icons.Filled.Delete,
                                             contentDescription = "删除",
-                                            tint = MaterialTheme.colorScheme.error,
+                                            tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
                                             modifier = Modifier.size(18.dp),
                                         )
                                     }

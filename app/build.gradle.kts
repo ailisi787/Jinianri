@@ -14,8 +14,8 @@ android {
         applicationId = "com.ailisi.jinianri"
         minSdk = 25
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.7"
+        versionCode = 9
+        versionName = "1.8"
     }
 
     buildTypes {
@@ -69,7 +69,6 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
-    implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.startup.runtime)
     implementation(libs.kotlinx.coroutines.android)
@@ -77,8 +76,6 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.backdrop)
     implementation(libs.kyant.shapes)
-
-    implementation(files("libs/PrismalAGSL-v1.0.3.aar"))
 
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 

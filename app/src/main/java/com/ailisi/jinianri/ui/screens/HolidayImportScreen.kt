@@ -2,10 +2,7 @@ package com.ailisi.jinianri.ui.screens
 
 import android.widget.Toast
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -44,7 +41,6 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -58,6 +54,7 @@ import com.ailisi.jinianri.ui.MainViewModel
 import com.ailisi.jinianri.ui.components.CardSurface
 import com.ailisi.jinianri.ui.components.GlassBackdrop
 import com.ailisi.jinianri.ui.components.eventIconOf
+import com.ailisi.jinianri.ui.theme.AppHairline
 import java.time.LocalDate
 
 /**
@@ -207,8 +204,8 @@ private fun GroupHeader(
             Text(
                 group.name,
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
                 group.note,
@@ -246,7 +243,7 @@ private fun FestivalRow(
     CardSurface(
         shape = RoundedCornerShape(18.dp),
         containerColor = Color.White,
-        borderColor = Color(0xFFEBECEF),
+        borderColor = AppHairline,
         onClick = if (imported) null else onToggle,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -256,23 +253,15 @@ private fun FestivalRow(
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // 节日图标
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(tint.copy(alpha = 0.10f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (icon != null) {
-                    Image(
-                        painter = painterResource(icon.resId),
-                        contentDescription = icon.label,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
+            // 节日图标：直接放在纸面上
+            if (icon != null) {
+                Image(
+                    painter = painterResource(icon.resId),
+                    contentDescription = icon.label,
+                    modifier = Modifier.size(24.dp),
+                )
+                Spacer(Modifier.width(12.dp))
             }
-            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -291,7 +280,7 @@ private fun FestivalRow(
                     buildString {
                         append(festival.dateText(today.year))
                         if (next != null) {
-                            append(" · ")
+                            append("，")
                             append(if (next.year == today.year) "今年 " else "明年 ")
                             append("${next.monthValue}月${next.dayOfMonth}日")
                         }
@@ -316,16 +305,10 @@ private fun FestivalRow(
 
 @Composable
 private fun Tag(text: String, color: Color) {
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = color.copy(alpha = 0.12f),
-    ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = color,
-            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-        )
-    }
+    Text(
+        text,
+        style = MaterialTheme.typography.labelSmall,
+        color = color,
+        modifier = Modifier.padding(horizontal = 2.dp),
+    )
 }

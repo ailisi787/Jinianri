@@ -45,6 +45,30 @@ interface EventDao {
 }
 
 @Dao
+interface PeriodCycleDao {
+    @Query("SELECT * FROM period_cycles ORDER BY startEpochDay ASC")
+    fun observeAll(): Flow<List<PeriodCycleEntity>>
+
+    @Query("SELECT * FROM period_cycles ORDER BY startEpochDay ASC")
+    suspend fun all(): List<PeriodCycleEntity>
+
+    @Query("SELECT * FROM period_cycles WHERE eventId = :eventId ORDER BY startEpochDay ASC")
+    fun observeByEvent(eventId: Long): Flow<List<PeriodCycleEntity>>
+
+    @Query("SELECT * FROM period_cycles WHERE eventId = :eventId ORDER BY startEpochDay ASC")
+    suspend fun byEvent(eventId: Long): List<PeriodCycleEntity>
+
+    @Insert
+    suspend fun insert(cycle: PeriodCycleEntity): Long
+
+    @Update
+    suspend fun update(cycle: PeriodCycleEntity)
+
+    @Delete
+    suspend fun delete(cycle: PeriodCycleEntity)
+}
+
+@Dao
 interface CategoryDao {
     @Query("SELECT * FROM categories ORDER BY sortOrder ASC, id ASC")
     fun observeAll(): Flow<List<CategoryEntity>>

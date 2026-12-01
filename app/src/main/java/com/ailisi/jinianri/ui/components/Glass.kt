@@ -10,16 +10,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.ailisi.jinianri.ui.theme.AppHairline
+import com.ailisi.jinianri.ui.theme.AppPaper
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -34,9 +33,11 @@ import com.kyant.backdrop.shadow.Shadow
 val LocalBackdrop = compositionLocalOf<Backdrop?> { null }
 
 /**
- * 液态玻璃环境容器：
- * 底层提供清爽温润底色与极淡雅的环境光斑（Ambient Aura），
- * 为上层的透镜折射提供丰富的光学介质，同时提供统一的 Backdrop 捕获。
+ * 全应用的环境容器。
+ *
+ * 底色改为一块安静的暖白纸面：原先的三色环境光斑（紫 / 暖橙 / 蓝的径向渐变）
+ * 是「生成式界面」最典型的装饰，把它去掉后，界面只靠排版和细线建立层次。
+ * Backdrop 仍然捕获，供底栏与 FAB 的玻璃折射使用。
  */
 @Composable
 fun GlassBackdrop(
@@ -45,42 +46,12 @@ fun GlassBackdrop(
 ) {
     val backdrop = rememberLayerBackdrop()
 
-    // 三个环境光斑 brush 提前创建，避免每帧重建
-    val violetAura = remember {
-        Brush.radialGradient(
-            colors = listOf(Color(0x266750A4), Color(0x006750A4)),
-            center = Offset(1000f, 320f),
-            radius = 900f,
-        )
-    }
-    val warmAura = remember {
-        Brush.radialGradient(
-            colors = listOf(Color(0x1FE87A5D), Color(0x00E87A5D)),
-            center = Offset(120f, 1250f),
-            radius = 950f,
-        )
-    }
-    val blueAura = remember {
-        Brush.radialGradient(
-            colors = listOf(Color(0x1A3E8BD8), Color(0x003E8BD8)),
-            center = Offset(950f, 1550f),
-            radius = 850f,
-        )
-    }
-
     Box(modifier = modifier.fillMaxSize()) {
-        // 底层：温润光影画布。合并为单个 drawBehind 节点绘制（底色 + 三色光斑），
-        // 少一层布局/合成开销，视觉效果完全一致
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .layerBackdrop(backdrop)
-                .drawBehind {
-                    drawRect(Color(0xFFF6F7F9))
-                    drawRect(violetAura)
-                    drawRect(warmAura)
-                    drawRect(blueAura)
-                }
+                .drawBehind { drawRect(AppPaper) }
         )
 
         // 上层内容：通过 CompositionLocal 注入 backdrop
@@ -88,28 +59,6 @@ fun GlassBackdrop(
             content(backdrop)
         }
     }
-}
-
-/**
- * 兼容旧代码的 GlassCard
- */
-@Composable
-fun GlassCard(
-    backdrop: Backdrop? = LocalBackdrop.current,
-    modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(18.dp),
-    tint: Color = Color.Unspecified,
-    tintAlpha: Float = 0.08f,
-    blurRadius: Dp = 16.dp,
-    onClick: (() -> Unit)? = null,
-    content: @Composable () -> Unit,
-) {
-    CardSurface(
-        modifier = modifier,
-        shape = shape,
-        onClick = onClick,
-        content = content,
-    )
 }
 
 /**
@@ -192,11 +141,13 @@ fun LiquidGlassBox(
 @Composable
 fun CardSurface(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(18.dp),
+    shape: Shape = RoundedCornerShape(16.dp),
     containerColor: Color = Color.White,
-    borderColor: Color = Color(0xFFEBECEF),
+    borderColor: Color = AppHairline,
     onClick: (() -> Unit)? = null,
-    enableGlass: Boolean = true,
+    // 内容卡片一律用实色：玻璃只留给底栏、FAB、弹层这些悬浮件。
+    // 满屏半透明卡片叠在一起，正是「塑料感」的来源。
+    enableGlass: Boolean = false,
     glassLift: Float = 0f,
     content: @Composable () -> Unit,
 ) {
@@ -251,7 +202,7 @@ fun CardSurface(
             content()
         }
     } else {
-        // Fallback: 常规纯白卡片
+        // 实色卡片：一条细线 + 极浅阴影；拖拽时按提升量抬起来
         Surface(
             modifier = modifier,
             shape = shape,
@@ -259,7 +210,7 @@ fun CardSurface(
             border = BorderStroke(0.8.dp, borderColor),
             onClick = onClick ?: {},
             enabled = onClick != null,
-            shadowElevation = 1.dp,
+            shadowElevation = 7.dp * glassLift.coerceIn(0f, 1f),
             tonalElevation = 0.dp,
         ) {
             content()

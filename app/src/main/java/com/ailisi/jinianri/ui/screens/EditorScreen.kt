@@ -30,7 +30,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.Notifications
@@ -97,10 +96,14 @@ fun EditorScreen(
     onSaved: (Long) -> Unit,
 ) {
     val categories by viewModel.categories.collectAsState()
+    val showFertility by viewModel.showPeriodFertility.collectAsState()
     var loaded by remember { mutableStateOf(eventId <= 0) }
     var editing by remember { mutableStateOf<EventEntity?>(null) }
 
     // 表单状态
+    var kind by remember { mutableStateOf(EventEntity.KIND_EVENT) }
+    var cycleLength by remember { mutableStateOf(0) }
+    var periodLength by remember { mutableStateOf(0) }
     var title by remember { mutableStateOf("") }
     var isLunar by remember { mutableStateOf(false) }
     var solarDate by remember { mutableStateOf(LocalDate.now()) }
@@ -120,12 +123,16 @@ fun EditorScreen(
     var showIconPicker by remember { mutableStateOf(false) }
     var titleError by remember { mutableStateOf(false) }
     var lunarDateError by remember { mutableStateOf(false) }
+    var periodDateError by remember { mutableStateOf(false) }
 
     // 加载已有事件
     LaunchedEffect(eventId) {
         if (eventId > 0) {
             viewModel.eventById(eventId)?.let { e ->
                 editing = e
+                kind = e.kind
+                cycleLength = e.cycleLengthDays
+                periodLength = e.periodLengthDays
                 title = e.title
                 isLunar = e.isLunar
                 solarDate = LocalDate.ofEpochDay(e.dateEpochDay)
@@ -151,8 +158,14 @@ fun EditorScreen(
             topBar = {
                 TopAppBar(
                     title = {
+                        val isPeriodKind = kind == EventEntity.KIND_PERIOD
                         Text(
-                            if (eventId > 0) "编辑纪念日" else "添加纪念日",
+                            when {
+                                eventId > 0 && isPeriodKind -> "编辑经期记录"
+                                eventId > 0 -> "编辑纪念日"
+                                isPeriodKind -> "添加经期记录"
+                                else -> "添加纪念日"
+                            },
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                         )
@@ -181,6 +194,45 @@ fun EditorScreen(
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 120.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
+                // 0. 类型选择：新建时可选；已有条目锁定，避免普通/经期互转
+                item {
+                    PeriodTypeCard(
+                        kind = kind,
+                        locked = eventId > 0,
+                        onKindChange = { newKind ->
+                            kind = newKind
+                            // 选经期时给个默认名字，用户不用每次都输入
+                            if (newKind == EventEntity.KIND_PERIOD && title.isBlank()) {
+                                title = "经期"
+                            }
+                        },
+                    )
+                }
+
+                if (kind == EventEntity.KIND_PERIOD) {
+                    periodFormItems(
+                        isNew = eventId <= 0,
+                        title = title,
+                        onTitle = { title = it },
+                        titleError = titleError,
+                        iconKey = iconKey,
+                        onPickIcon = { showIconPicker = true },
+                        startDate = solarDate,
+                        onPickDate = { showSolarPicker = true },
+                        startDateError = periodDateError,
+                        latestStart = editing?.let { LocalDate.ofEpochDay(it.dateEpochDay) },
+                        cycleLength = cycleLength,
+                        onCycleLength = { cycleLength = it },
+                        periodLength = periodLength,
+                        onPeriodLength = { periodLength = it },
+                        remindDays = remindDays,
+                        onRemindDays = { remindDays = it },
+                        showFertility = showFertility,
+                        onShowFertility = viewModel::setPeriodFertilityVisible,
+                        note = note,
+                        onNote = { note = it },
+                    )
+                } else {
                 // 1. 基本信息卡片：标题输入 + 3D Emoji 快捷选择
                 item {
                     CardSurface(
@@ -191,8 +243,8 @@ fun EditorScreen(
                             Text(
                                 "基本信息",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Medium,
                             )
                             Spacer(Modifier.height(14.dp))
                             Row(
@@ -275,8 +327,8 @@ fun EditorScreen(
                             Text(
                                 "日期设定",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Medium,
                             )
                             Spacer(Modifier.height(14.dp))
 
@@ -415,8 +467,8 @@ fun EditorScreen(
                             Text(
                                 "计时与提醒",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Medium,
                             )
                             Spacer(Modifier.height(14.dp))
 
@@ -501,8 +553,8 @@ fun EditorScreen(
                             Text(
                                 "所属分类",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Medium,
                             )
                             Spacer(Modifier.height(12.dp))
                             LazyRow(
@@ -571,8 +623,8 @@ fun EditorScreen(
                             Text(
                                 "备忘与故事",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Medium,
                             )
                             Spacer(Modifier.height(12.dp))
                             OutlinedTextField(
@@ -591,6 +643,8 @@ fun EditorScreen(
                     }
                 }
 
+                }
+
                 // 6. 底部保存 CTA 按钮
                 item {
                     Spacer(Modifier.height(4.dp))
@@ -600,10 +654,20 @@ fun EditorScreen(
                                 titleError = true
                                 return@Button
                             }
-                            val resolvedSolar = if (isLunar) {
-                                DateEngine.lunarDateInYear(lunarYear, lunarMonth, lunarDay)
-                            } else {
-                                solarDate
+                            val isPeriodKind = kind == EventEntity.KIND_PERIOD
+                            // 经期条目的「上次开始日期」不能是未来
+                            if (isPeriodKind && eventId <= 0 && solarDate.isAfter(LocalDate.now())) {
+                                periodDateError = true
+                                return@Button
+                            }
+                            periodDateError = false
+                            val resolvedSolar = when {
+                                // 编辑经期条目时日期由周期记录决定，保持原值不动
+                                isPeriodKind && eventId > 0 ->
+                                    LocalDate.ofEpochDay(editing?.dateEpochDay ?: solarDate.toEpochDay())
+                                isPeriodKind -> solarDate
+                                isLunar -> DateEngine.lunarDateInYear(lunarYear, lunarMonth, lunarDay)
+                                else -> solarDate
                             }
                             if (resolvedSolar == null) {
                                 // 农历日期在这一年不存在：宁可让用户改，也不要悄悄存成今天
@@ -618,21 +682,28 @@ fun EditorScreen(
                             )).copy(
                                 title = title.trim(),
                                 dateEpochDay = resolvedSolar.toEpochDay(),
-                                isLunar = isLunar,
-                                lunarMonth = if (isLunar) lunarMonth else 0,
-                                lunarDay = if (isLunar) lunarDay else 0,
-                                repeatYearly = repeatYearly,
-                                countUp = countUp,
+                                kind = kind,
+                                cycleLengthDays = if (isPeriodKind) cycleLength else 0,
+                                periodLengthDays = if (isPeriodKind) periodLength else 0,
+                                isLunar = !isPeriodKind && isLunar,
+                                lunarMonth = if (!isPeriodKind && isLunar) lunarMonth else 0,
+                                lunarDay = if (!isPeriodKind && isLunar) lunarDay else 0,
+                                repeatYearly = if (isPeriodKind) false else repeatYearly,
+                                countUp = if (isPeriodKind) false else countUp,
                                 categoryId = categoryId,
                                 iconKey = iconKey,
                                 remindDaysBefore = remindDays,
                                 note = note.trim(),
                             )
-                            if (eventId > 0) {
-                                viewModel.updateEvent(entity)
-                                onSaved(eventId)
-                            } else {
-                                viewModel.addEvent(entity) { id -> onSaved(id) }
+                            when {
+                                eventId > 0 -> {
+                                    viewModel.updateEvent(entity)
+                                    onSaved(eventId)
+                                }
+                                isPeriodKind -> viewModel.addPeriodEvent(entity, solarDate) { id ->
+                                    onSaved(id)
+                                }
+                                else -> viewModel.addEvent(entity) { id -> onSaved(id) }
                             }
                         },
                         shape = RoundedCornerShape(22.dp),
@@ -647,7 +718,11 @@ fun EditorScreen(
                     ) {
                         Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("保存纪念日", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (kind == EventEntity.KIND_PERIOD) "保存经期" else "保存纪念日",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
                 }
             }
@@ -660,6 +735,7 @@ fun EditorScreen(
             initialDate = solarDate,
             onConfirm = {
                 solarDate = it
+                periodDateError = false
                 showSolarPicker = false
             },
             onDismiss = { showSolarPicker = false },
