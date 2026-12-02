@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.ailisi.jinianri.ui.theme.AppCard
 import com.ailisi.jinianri.ui.theme.AppHairline
 import com.ailisi.jinianri.ui.theme.AppPaper
 import com.kyant.backdrop.Backdrop
@@ -120,7 +121,7 @@ fun LiquidGlassBox(
             modifier = modifier,
             shape = shape,
             color = tintColor,
-            border = BorderStroke(0.8.dp, Color(0xFFEBECEF)),
+            border = BorderStroke(0.8.dp, AppHairline),
             onClick = onClick ?: {},
             enabled = onClick != null,
             shadowElevation = 1.dp,
@@ -141,8 +142,8 @@ fun LiquidGlassBox(
 @Composable
 fun CardSurface(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(16.dp),
-    containerColor: Color = Color.White,
+    shape: Shape = RoundedCornerShape(3.dp),
+    containerColor: Color = AppCard,
     borderColor: Color = AppHairline,
     onClick: (() -> Unit)? = null,
     // 内容卡片一律用实色：玻璃只留给底栏、FAB、弹层这些悬浮件。

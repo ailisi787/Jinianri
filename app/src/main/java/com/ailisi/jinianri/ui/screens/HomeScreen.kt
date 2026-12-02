@@ -7,7 +7,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,6 +23,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -79,6 +79,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -90,12 +93,19 @@ import com.ailisi.jinianri.domain.DateEngine
 import com.ailisi.jinianri.ui.EventCard
 import com.ailisi.jinianri.ui.MainViewModel
 import com.ailisi.jinianri.ui.components.CardSurface
+import com.ailisi.jinianri.ui.components.ClayMark
 import com.ailisi.jinianri.ui.components.GlassBackdrop
+import com.ailisi.jinianri.ui.components.Kicker
 import com.ailisi.jinianri.ui.components.LocalBackdrop
+import com.ailisi.jinianri.ui.components.Rule
 import com.ailisi.jinianri.ui.components.colorOf
 import com.ailisi.jinianri.ui.components.eventIconOf
 import com.ailisi.jinianri.ui.components.iconOf
+import com.ailisi.jinianri.ui.components.readableCategoryColor
 import com.ailisi.jinianri.ui.theme.AppHairline
+import com.ailisi.jinianri.ui.theme.AppMuted
+import com.ailisi.jinianri.ui.theme.AppNumberStyle
+import com.ailisi.jinianri.ui.theme.AppSerif
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
@@ -186,86 +196,53 @@ fun HomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
+                        .padding(horizontal = 22.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
+                        Kicker("JINIANRI · 纪念日")
+                        Spacer(Modifier.height(7.dp))
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(
+                                text = "纪念日",
+                                style = MaterialTheme.typography.displaySmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Spacer(Modifier.width(9.dp))
+                            Kicker(
+                                // 还没读到数据时不要显示 0，否则看起来像数据丢了
+                                text = if (loaded) "${cards.size} 条" else "—",
+                                modifier = Modifier.padding(bottom = 7.dp),
+                            )
+                        }
+                        Spacer(Modifier.height(3.dp))
                         Text(
                             text = dateSubtitle,
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.Medium,
+                            color = AppMuted,
                         )
-                        Spacer(Modifier.height(2.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "纪念日",
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                // 还没读到数据时不要显示 0，否则看起来像数据丢了
-                                text = if (loaded) "${cards.size}" else "—",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.outline,
-                                modifier = Modifier.padding(bottom = 3.dp),
-                            )
-                        }
                     }
 
-                    // 视图模式切换小胶囊：液态玻璃材质
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color.White,
-                        border = BorderStroke(0.8.dp, AppHairline),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(13.dp))
-                                    .background(
-                                        if (cardMode) MaterialTheme.colorScheme.primary
-                                        else Color.Transparent
-                                    )
-                                    .clickable { if (!cardMode) viewModel.toggleCardMode() }
-                                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.GridView,
-                                    contentDescription = "网格视图",
-                                    tint = if (cardMode) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(17.dp),
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(13.dp))
-                                    .background(
-                                        if (!cardMode) MaterialTheme.colorScheme.primary
-                                        else Color.Transparent
-                                    )
-                                    .clickable { if (cardMode) viewModel.toggleCardMode() }
-                                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.ViewAgenda,
-                                    contentDescription = "列表视图",
-                                    tint = if (!cardMode) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(17.dp),
-                                )
-                            }
-                        }
+                    // 视图切换：两个安静的字形，选中项下面一条短墨线
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ViewModeButton(
+                            icon = Icons.Filled.GridView,
+                            label = "网格视图",
+                            selected = cardMode,
+                            onClick = { if (!cardMode) viewModel.toggleCardMode() },
+                        )
+                        ViewModeButton(
+                            icon = Icons.Filled.ViewAgenda,
+                            label = "列表视图",
+                            selected = !cardMode,
+                            onClick = { if (cardMode) viewModel.toggleCardMode() },
+                        )
                     }
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
+                Rule(Modifier.padding(horizontal = 22.dp))
+                Spacer(Modifier.height(2.dp))
 
                 // 搜索框：纯白底色、细微浅边、清空按钮
                 SearchField(
@@ -273,7 +250,7 @@ fun HomeScreen(
                     onValueChange = viewModel::setSearch,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
+                        .padding(horizontal = 22.dp),
                 )
 
                 Spacer(Modifier.height(10.dp))
@@ -319,7 +296,7 @@ fun HomeScreen(
                                     else Modifier
                                 ),
                             contentPadding = PaddingValues(
-                                start = 20.dp, end = 20.dp, top = 4.dp, bottom = 130.dp,
+                                start = 22.dp, end = 22.dp, top = 4.dp, bottom = 130.dp,
                             ),
                             verticalItemSpacing = if (cardMode) 12.dp else 10.dp,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -399,39 +376,65 @@ fun HomeScreen(
     }
 }
 
-/** 现代液态玻璃质感搜索框 */
+/** 页眉右侧的视图切换：选中项用短墨线标记 */
+@Composable
+private fun ViewModeButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .width(38.dp)
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (selected) readableCategoryColor(MaterialTheme.colorScheme.primary)
+            else MaterialTheme.colorScheme.outline,
+            modifier = Modifier.size(19.dp),
+        )
+        Spacer(Modifier.height(5.dp))
+        Box(
+            Modifier
+                .width(if (selected) 16.dp else 0.dp)
+                .height(1.5.dp)
+                .background(readableCategoryColor(MaterialTheme.colorScheme.primary))
+        )
+    }
+}
+
+/** 搜索：一条下划线，像在纸页上写字 */
 @Composable
 private fun SearchField(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // 内容区用实色输入框：玻璃只留给悬浮件
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        color = Color.White,
-        border = BorderStroke(0.8.dp, AppHairline),
-    ) {
+    Column(modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 11.dp),
+                .padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 Icons.Filled.Search,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp),
+                tint = AppMuted,
+                modifier = Modifier.size(18.dp),
             )
             Spacer(Modifier.width(10.dp))
             Box(Modifier.weight(1f)) {
                 if (value.isEmpty()) {
                     Text(
-                        "搜索纪念日名称或备注...",
+                        "搜索记录、备注...",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        color = MaterialTheme.colorScheme.outline,
                     )
                 }
                 BasicTextField(
@@ -440,7 +443,6 @@ private fun SearchField(
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(
                         color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Medium,
                     ),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     modifier = Modifier.fillMaxWidth(),
@@ -453,21 +455,22 @@ private fun SearchField(
             ) {
                 IconButton(
                     onClick = { onValueChange("") },
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(24.dp),
                 ) {
                     Icon(
                         Icons.Filled.Close,
                         contentDescription = "清空搜索",
                         tint = MaterialTheme.colorScheme.outline,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(15.dp),
                     )
                 }
             }
         }
+        Rule()
     }
 }
 
-/** 分类标签栏：圆润胶囊药丸 */
+/** 分类栏：一排文字，选中项下面一条墨线；不再用胶囊 */
 @Composable
 private fun CategoryChipsRow(
     categories: List<CategoryEntity>,
@@ -475,8 +478,8 @@ private fun CategoryChipsRow(
     onSelect: (Long?) -> Unit,
 ) {
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(horizontal = 22.dp),
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item {
             CategoryChip(
@@ -503,22 +506,21 @@ private fun CategoryChip(
     dotColor: Color? = null,
     onClick: () -> Unit,
 ) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = if (selected) MaterialTheme.colorScheme.primary else Color.White,
-        border = if (selected) null else BorderStroke(0.8.dp, AppHairline),
-        onClick = onClick,
+    Column(
+        modifier = Modifier
+            .heightIn(min = 44.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { this.selected = selected }
+            .padding(top = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             if (dotColor != null) {
                 Box(
                     modifier = Modifier
-                        .size(7.dp)
+                        .size(5.dp)
                         .clip(CircleShape)
-                        .background(if (selected) Color.White else dotColor),
+                        .background(dotColor.copy(alpha = if (selected) 1f else 0.7f)),
                 )
                 Spacer(Modifier.width(6.dp))
             }
@@ -526,10 +528,16 @@ private fun CategoryChip(
                 label,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (selected) MaterialTheme.colorScheme.onPrimary
-                else MaterialTheme.colorScheme.onSurface,
+                color = if (selected) MaterialTheme.colorScheme.onSurface else AppMuted,
             )
         }
+        Spacer(Modifier.height(7.dp))
+        Box(
+            Modifier
+                .width(if (selected) 18.dp else 0.dp)
+                .height(1.5.dp)
+                .background(readableCategoryColor(MaterialTheme.colorScheme.primary))
+        )
     }
 }
 
@@ -562,7 +570,8 @@ private fun EventRow(
 
     CardSurface(
         modifier = modifier.fillMaxWidth(),
-        containerColor = Color.White,
+        shape = RoundedCornerShape(3.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         borderColor = AppHairline,
         onClick = onClick,
         enableGlass = glass,
@@ -571,7 +580,7 @@ private fun EventRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // 图标直接放在纸面上，不加色块底
@@ -589,24 +598,27 @@ private fun EventRow(
                     Icon(
                         imageVector = iconOf(category?.icon ?: "category"),
                         contentDescription = null,
-                        tint = catColor.copy(alpha = 0.85f),
+                        tint = readableCategoryColor(catColor),
                         modifier = Modifier.size(19.dp),
                     )
                 }
             }
 
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(13.dp))
 
             Column(Modifier.weight(1f)) {
                 Text(
                     text = card.event.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = AppSerif,
+                        fontSize = 17.sp,
+                        lineHeight = 23.sp,
+                    ),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (category != null) {
                         Box(
@@ -616,11 +628,7 @@ private fun EventRow(
                                 .background(catColor.copy(alpha = 0.85f))
                         )
                         Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = category.name,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Kicker(category.name)
                         Spacer(Modifier.width(10.dp))
                     }
                     Text(
@@ -636,35 +644,34 @@ private fun EventRow(
 
             Spacer(Modifier.width(10.dp))
 
-            // 天数用纯文字，不再套色块胶囊
+            // 天数：衬线数字，右侧对齐
             if (card.isToday) {
                 Text(
                     text = "今天",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = AppSerif),
+                    color = readableCategoryColor(MaterialTheme.colorScheme.primary),
                 )
             } else {
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = if (card.event.countUp) "已" else if (isPast) "已过" else "还有",
-                        style = MaterialTheme.typography.labelSmall,
+                    Kicker(
+                        text = if (card.event.countUp) "已经" else if (isPast) "已过去" else "还有",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 10.sp,
                     )
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
                             text = "$number",
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            style = AppNumberStyle.copy(
+                                fontSize = 27.sp,
+                                lineHeight = 29.sp,
+                            ),
                             color = MaterialTheme.colorScheme.onSurface,
                         )
-                        Spacer(Modifier.width(2.dp))
+                        Spacer(Modifier.width(3.dp))
                         Text(
                             text = "天",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 2.dp),
+                            modifier = Modifier.padding(bottom = 3.dp),
                         )
                     }
                 }
@@ -701,7 +708,8 @@ private fun EventGridCard(
     val number = if (card.event.countUp) card.daysSince else abs(card.daysUntil)
 
     CardSurface(
-        containerColor = Color.White,
+        shape = RoundedCornerShape(3.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         borderColor = AppHairline,
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
@@ -711,9 +719,9 @@ private fun EventGridCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp)
+                .padding(16.dp)
         ) {
-            // 顶栏：分类圆点 + 名称，图标直接放在纸面上
+            // 顶栏：分类小字 + 图标
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -725,76 +733,69 @@ private fun EventGridCard(
                             .clip(CircleShape)
                             .background(catColor.copy(alpha = 0.85f))
                     )
-                    Spacer(Modifier.width(5.dp))
-                    Text(
-                        text = category.name,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Spacer(Modifier.width(6.dp))
+                    Kicker(category.name)
                 } else {
-                    Text(
-                        text = "未分类",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline,
-                    )
+                    Kicker("未分类", color = MaterialTheme.colorScheme.outline)
                 }
                 Spacer(Modifier.weight(1f))
                 if (eventIcon != null) {
                     Image(
                         painter = painterResource(eventIcon.resId),
                         contentDescription = eventIcon.label,
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier.size(22.dp),
                     )
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(13.dp))
 
             Text(
                 text = card.event.title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = 19.sp,
+                    lineHeight = 25.sp,
+                ),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
 
             if (card.isToday) {
                 Text(
                     text = "今天",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = readableCategoryColor(MaterialTheme.colorScheme.primary),
                 )
             } else {
-                Text(
+                Kicker(
                     text = if (card.event.countUp) "已经" else if (isPast) "已过去" else "还有",
-                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 11.sp,
                 )
-                Spacer(Modifier.height(1.dp))
+                Spacer(Modifier.height(2.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         text = "$number",
-                        fontSize = 30.sp,
-                        lineHeight = 32.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = AppNumberStyle.copy(
+                            fontSize = 34.sp,
+                            lineHeight = 38.sp,
+                        ),
                         color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
                     )
                     Spacer(Modifier.width(3.dp))
                     Text(
                         text = "天",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 4.dp),
+                        modifier = Modifier.padding(bottom = 6.dp),
                     )
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
 
             Text(
                 text = buildString {
@@ -803,7 +804,6 @@ private fun EventGridCard(
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.outline,
-                fontSize = 11.sp,
             )
         }
     }
@@ -836,49 +836,43 @@ private fun EmptyHint(hasQuery: Boolean, onAdd: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        // Emoji 直接放在纸面上
+        ClayMark(modifier = Modifier.size(if (hasQuery) 34.dp else 52.dp))
+        Spacer(Modifier.height(22.dp))
         Text(
-            text = if (hasQuery) "🔍" else "📅",
-            fontSize = 40.sp,
-        )
-        Spacer(Modifier.height(20.dp))
-        Text(
-            text = if (hasQuery) "未找到匹配的纪念日" else "还没有纪念日",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
+            text = if (hasQuery) "没有找到" else "还没有记录",
+            style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onSurface,
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = if (hasQuery) "试试换个关键词，或切换其他分类" else "记录每一个闪光时刻，从这里开始",
+            text = if (hasQuery) "换个关键词，或切换其他分类" else "把值得记住的日子写下来，从这里开始",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 32.dp),
+            modifier = Modifier.padding(horizontal = 36.dp),
         )
         if (!hasQuery) {
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(26.dp))
             Surface(
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(2.dp),
                 color = MaterialTheme.colorScheme.primary,
                 onClick = onAdd,
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp),
+                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 13.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
                         Icons.Filled.Add,
                         contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(17.dp),
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(9.dp))
                     Text(
-                        "添加第一个纪念日",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
+                        "记下第一件事",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onPrimary,
                     )
                 }
             }
@@ -894,20 +888,20 @@ fun GlassFab(
 ) {
     androidx.compose.material3.FloatingActionButton(
         onClick = onClick,
-        modifier = modifier.size(56.dp),
-        shape = CircleShape,
+        modifier = modifier.size(54.dp),
+        shape = RoundedCornerShape(3.dp),
         containerColor = MaterialTheme.colorScheme.primary,
-        contentColor = Color.White,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
         elevation = androidx.compose.material3.FloatingActionButtonDefaults.elevation(
-            defaultElevation = 4.dp,
-            pressedElevation = 8.dp,
+            defaultElevation = 2.dp,
+            pressedElevation = 6.dp,
         ),
     ) {
         Icon(
             Icons.Filled.Add,
             contentDescription = "添加纪念日",
-            tint = Color.White,
-            modifier = Modifier.size(26.dp),
+            tint = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier.size(24.dp),
         )
     }
 }

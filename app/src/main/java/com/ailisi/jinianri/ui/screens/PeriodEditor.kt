@@ -2,6 +2,8 @@ package com.ailisi.jinianri.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,9 +12,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
@@ -22,7 +26,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,15 +40,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ailisi.jinianri.data.EventEntity
 import com.ailisi.jinianri.ui.components.CardSurface
+import com.ailisi.jinianri.ui.components.Kicker
 import com.ailisi.jinianri.ui.components.eventIconOf
 import com.ailisi.jinianri.ui.theme.AppHairline
+import com.ailisi.jinianri.ui.theme.AppNumberStyle
 import java.time.LocalDate
 
 /** 周期长度可选手动范围 */
@@ -62,40 +71,49 @@ internal fun PeriodTypeCard(
     locked: Boolean,
     onKindChange: (Int) -> Unit,
 ) {
+    val segColors = SegmentedButtonDefaults.colors(
+        activeContainerColor = MaterialTheme.colorScheme.primary,
+        activeContentColor = MaterialTheme.colorScheme.onPrimary,
+        activeBorderColor = MaterialTheme.colorScheme.primary,
+        inactiveContainerColor = Color.Transparent,
+        inactiveContentColor = MaterialTheme.colorScheme.onSurface,
+        inactiveBorderColor = AppHairline,
+    )
     CardSurface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(3.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        borderColor = AppHairline,
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
-            Text(
-                "记录类型",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.SemiBold,
-            )
+            Kicker("记录类型")
             Spacer(Modifier.height(12.dp))
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 SegmentedButton(
                     selected = kind == EventEntity.KIND_EVENT,
                     onClick = { if (!locked) onKindChange(EventEntity.KIND_EVENT) },
-                    shape = SegmentedButtonDefaults.itemShape(0, 2),
+                    shape = SegmentedButtonDefaults.itemShape(
+                        index = 0,
+                        count = 2,
+                        baseShape = RoundedCornerShape(2.dp),
+                    ),
                     enabled = !locked,
+                    colors = segColors,
                 ) {
-                    Text(
-                        "纪念日",
-                        fontWeight = if (kind == EventEntity.KIND_EVENT) FontWeight.Bold else FontWeight.Normal,
-                    )
+                    Text("纪念日", style = MaterialTheme.typography.labelMedium)
                 }
                 SegmentedButton(
                     selected = kind == EventEntity.KIND_PERIOD,
                     onClick = { if (!locked) onKindChange(EventEntity.KIND_PERIOD) },
-                    shape = SegmentedButtonDefaults.itemShape(1, 2),
+                    shape = SegmentedButtonDefaults.itemShape(
+                        index = 1,
+                        count = 2,
+                        baseShape = RoundedCornerShape(2.dp),
+                    ),
                     enabled = !locked,
+                    colors = segColors,
                 ) {
-                    Text(
-                        "经期",
-                        fontWeight = if (kind == EventEntity.KIND_PERIOD) FontWeight.Bold else FontWeight.Normal,
-                    )
+                    Text("经期", style = MaterialTheme.typography.labelMedium)
                 }
             }
             if (locked) {
@@ -166,25 +184,22 @@ internal fun LazyListScope.periodFormItems(
     item {
         CardSurface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(3.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+            borderColor = AppHairline,
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
-                Text(
-                    "备注",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                Kicker("备注")
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = note,
                     onValueChange = onNote,
                     placeholder = { Text("记点什么（选填）...") },
                     minLines = 2,
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(2.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -203,15 +218,12 @@ private fun PeriodBasicCard(
 ) {
     CardSurface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(3.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        borderColor = AppHairline,
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
-            Text(
-                "基本信息",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.SemiBold,
-            )
+            Kicker("基本信息")
             Spacer(Modifier.height(14.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -221,7 +233,14 @@ private fun PeriodBasicCard(
                 // 图标直接放在纸面上，没有色块底
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .border(
+                            width = if (selectedIcon != null) 1.5.dp else 0.8.dp,
+                            color = if (selectedIcon != null) MaterialTheme.colorScheme.primary
+                            else AppHairline,
+                            shape = RoundedCornerShape(4.dp),
+                        )
                         .clickable(onClick = onPickIcon),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -247,10 +266,10 @@ private fun PeriodBasicCard(
                     placeholder = { Text("经期") },
                     singleLine = true,
                     isError = titleError,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(2.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                     ),
                     modifier = Modifier.weight(1f),
                 )
@@ -277,20 +296,17 @@ private fun PeriodStartCard(
 ) {
     CardSurface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(3.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        borderColor = AppHairline,
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
-            Text(
-                if (isNew) "上次开始日期" else "周期记录",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.SemiBold,
-            )
+            Kicker(if (isNew) "上次开始日期" else "周期记录")
             Spacer(Modifier.height(14.dp))
             if (isNew) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color.White,
+                    shape = RoundedCornerShape(2.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
                     border = BorderStroke(0.8.dp, AppHairline),
                     onClick = onPickDate,
                     modifier = Modifier.fillMaxWidth(),
@@ -302,24 +318,15 @@ private fun PeriodStartCard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text(
-                                "上次开始",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.height(2.dp))
+                            Kicker("上次开始")
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 "${startDate.year}年${startDate.monthValue}月${startDate.dayOfMonth}日",
                                 style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
-                        Text(
-                            "点击修改",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.outline,
-                        )
+                        Kicker("点击修改")
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -368,15 +375,12 @@ private fun PeriodCycleCard(
 ) {
     CardSurface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(3.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        borderColor = AppHairline,
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
-            Text(
-                "周期设置",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.SemiBold,
-            )
+            Kicker("周期设置")
             Spacer(Modifier.height(6.dp))
             Text(
                 "不设置就按历史记录自动计算",
@@ -404,14 +408,12 @@ private fun PeriodCycleCard(
             )
 
             Spacer(Modifier.height(16.dp))
-            Text(
-                "提前提醒",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            Kicker("提前提醒")
             Spacer(Modifier.height(8.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 listOf<Pair<String, Int?>>(
                     "关闭" to null,
                     "当天" to 0,
@@ -419,10 +421,10 @@ private fun PeriodCycleCard(
                     "提前3天" to 3,
                     "提前7天" to 7,
                 ).forEach { (label, value) ->
-                    FilterChip(
+                    PaperChip(
+                        label = label,
                         selected = remindDays == value,
                         onClick = { onRemindDays(value) },
-                        label = { Text(label, fontSize = 12.sp) },
                     )
                 }
             }
@@ -436,7 +438,6 @@ private fun PeriodCycleCard(
                     Text(
                         "显示排卵 / 易孕期",
                         style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
@@ -490,8 +491,7 @@ private fun StepperRow(
         }
         Text(
             text = if (value == 0) autoLabel else "$value $unit",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
+            style = AppNumberStyle.copy(fontSize = 18.sp, lineHeight = 22.sp),
             color = if (value == 0) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.width(64.dp),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -514,5 +514,48 @@ private fun StepperRow(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+/**
+ * 纸面风小选项：直角、发丝细线，选中时填主题色。
+ * 替代 Material 胶囊 FilterChip，供提醒、分类等选项共用。
+ */
+@Composable
+internal fun PaperChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leading: (@Composable () -> Unit)? = null,
+) {
+    val shape = RoundedCornerShape(2.dp)
+    Row(
+        modifier = modifier
+            .defaultMinSize(minHeight = 44.dp)
+            .clip(shape)
+            .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+            .then(
+                if (selected) Modifier
+                else Modifier.border(0.8.dp, AppHairline, shape)
+            )
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { this.selected = selected }
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (leading != null) {
+            leading()
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary
+            else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 200.dp),
+        )
     }
 }

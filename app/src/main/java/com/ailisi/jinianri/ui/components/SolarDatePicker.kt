@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
@@ -56,16 +55,16 @@ fun SolarDatePickerDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = Color.White,
+            shape = RoundedCornerShape(3.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
             tonalElevation = 2.dp,
         ) {
             Column(Modifier.padding(20.dp)) {
                 Text(
                     "选择日期",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(bottom = 12.dp),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(bottom = 8.dp),
                 )
 
                 // 年月导航：« 上一年 · ‹ 上个月 · 当前年月 · › 下个月 · » 下一年
@@ -89,8 +88,7 @@ fun SolarDatePickerDialog(
                     }
                     Text(
                         "${shownMonth.year}年${shownMonth.monthValue}月",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleLarge,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.weight(1f),
                     )
@@ -116,7 +114,7 @@ fun SolarDatePickerDialog(
                         Text(
                             day,
                             textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
                         )
@@ -148,8 +146,8 @@ fun SolarDatePickerDialog(
                                         val isToday = date == today
                                         Box(
                                             modifier = Modifier
-                                                .size(38.dp)
-                                                .clip(CircleShape)
+                                                .size(36.dp)
+                                                .clip(RoundedCornerShape(2.dp))
                                                 .background(
                                                     when {
                                                         isSelected -> MaterialTheme.colorScheme.primary
@@ -163,7 +161,7 @@ fun SolarDatePickerDialog(
                                                 "$dayNumber",
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 fontWeight = if (isSelected || isToday) {
-                                                    FontWeight.Bold
+                                                    FontWeight.SemiBold
                                                 } else FontWeight.Normal,
                                                 color = when {
                                                     isSelected -> MaterialTheme.colorScheme.onPrimary
@@ -188,9 +186,8 @@ fun SolarDatePickerDialog(
                 ) {
                     Text(
                         "${selectedDate.year}年${selectedDate.monthValue}月${selectedDate.dayOfMonth}日",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Medium,
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(onClick = onDismiss) { Text("取消") }

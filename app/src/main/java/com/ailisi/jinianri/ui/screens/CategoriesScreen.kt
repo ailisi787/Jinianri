@@ -43,15 +43,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ailisi.jinianri.data.CategoryEntity
 import com.ailisi.jinianri.ui.MainViewModel
 import com.ailisi.jinianri.ui.components.CardSurface
 import com.ailisi.jinianri.ui.components.GlassBackdrop
+import com.ailisi.jinianri.ui.components.Kicker
+import com.ailisi.jinianri.ui.components.ScreenMasthead
 import com.ailisi.jinianri.ui.components.colorOf
 import com.ailisi.jinianri.ui.components.iconOf
+import com.ailisi.jinianri.ui.components.readableCategoryColor
 import com.ailisi.jinianri.ui.theme.AppHairline
+import com.ailisi.jinianri.ui.theme.AppSerif
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -71,13 +75,8 @@ fun CategoriesScreen(
             containerColor = Color.Transparent,
             topBar = {
                 TopAppBar(
-                    title = {
-                        Text(
-                            "分类管理",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    },
+                    // 页名放进内容区的页眉里，顶栏只保留返回
+                    title = {},
                     navigationIcon = {
                         IconButton(onClick = onBack) {
                             Icon(
@@ -91,16 +90,17 @@ fun CategoriesScreen(
                 )
             },
             floatingActionButton = {
+                // 紧凑的矩形「按钮式」FAB，而不是圆角胶囊
                 ExtendedFloatingActionButton(
                     onClick = { creating = true },
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(3.dp),
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp),
+                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 2.dp),
                 ) {
-                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("新建分类", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    Text("新建分类", style = MaterialTheme.typography.labelLarge)
                 }
             },
         ) { padding ->
@@ -109,60 +109,75 @@ fun CategoriesScreen(
                     .fillMaxSize()
                     .padding(padding),
                 contentPadding = PaddingValues(
-                    start = 20.dp, end = 20.dp, top = 10.dp, bottom = 120.dp,
+                    start = 22.dp, end = 22.dp, top = 4.dp, bottom = 120.dp,
                 ),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                // 索引式页眉：字距拉开的小标签 + 衬线大标题 + 右侧计数
+                item {
+                    ScreenMasthead(
+                        kicker = "记录 · 分类",
+                        title = "分类管理",
+                        trailing = { Kicker("${categories.size} 个分类") },
+                    )
+                }
+
                 itemsIndexed(categories, key = { _, c -> c.id }) { index, category ->
                     val count = if (category.isSystem) uncategorized else counts[category.id] ?: 0
                     val catColor = colorOf(category.color)
 
+                    // 扁平的发丝线索引卡：纸白底、3dp 收边、无阴影
                     CardSurface(
-                        shape = RoundedCornerShape(18.dp),
-                        containerColor = Color.White,
+                        shape = RoundedCornerShape(3.dp),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                         borderColor = AppHairline,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 13.dp),
+                                .padding(horizontal = 18.dp, vertical = 13.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            // 分类图标：直接用分类色，不加色块
+                            // 分类图标：裸图标，直接用分类色，不加色块
                             Icon(
                                 iconOf(category.icon),
                                 contentDescription = null,
-                                tint = catColor,
-                                modifier = Modifier.size(20.dp),
+                                tint = readableCategoryColor(catColor),
+                                modifier = Modifier.size(19.dp),
                             )
                             Spacer(Modifier.width(14.dp))
                             Column(Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
                                         category.name,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold,
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFamily = AppSerif,
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
                                     )
                                     if (category.isSystem) {
                                         Spacer(Modifier.width(6.dp))
                                         Icon(
                                             Icons.Filled.Lock,
                                             contentDescription = "系统分类",
-                                            modifier = Modifier.size(13.dp),
+                                            modifier = Modifier.size(12.dp),
                                             tint = MaterialTheme.colorScheme.outline,
                                         )
                                     }
                                 }
-                                Spacer(Modifier.height(2.dp))
+                                Spacer(Modifier.height(3.dp))
                                 Text(
                                     "$count 个纪念日",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             if (!category.isSystem) {
-                                // 排序与编辑操作区
+                                // 排序与编辑操作区：裸图标，安静地排在右侧
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     IconButton(
                                         onClick = { viewModel.moveCategory(index, index - 1) },
@@ -223,7 +238,7 @@ fun CategoriesScreen(
         CategoryEditDialog(
             title = "新建分类",
             initialName = "",
-            initialColor = 0xFF6750A4,
+            initialColor = 0xFFA94F33,
             initialIcon = "category",
             onConfirm = { name, color, icon ->
                 viewModel.addCategory(name, color, icon)
@@ -250,12 +265,13 @@ fun CategoriesScreen(
     deleting?.let { category ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(4.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
             title = {
                 Text(
                     "删除分类",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
             },
             text = {
@@ -272,14 +288,18 @@ fun CategoriesScreen(
                 }) {
                     Text(
                         "确认删除",
+                        style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.error,
-                        fontWeight = FontWeight.Bold,
                     )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deleting = null }) {
-                    Text("取消")
+                    Text(
+                        "取消",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             },
         )

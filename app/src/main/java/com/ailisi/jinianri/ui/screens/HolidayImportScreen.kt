@@ -2,7 +2,7 @@ package com.ailisi.jinianri.ui.screens
 
 import android.widget.Toast
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -44,17 +44,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ailisi.jinianri.domain.Festival
 import com.ailisi.jinianri.domain.FestivalGroup
 import com.ailisi.jinianri.domain.FestivalGroups
 import com.ailisi.jinianri.domain.HolidayCalendar
 import com.ailisi.jinianri.ui.MainViewModel
-import com.ailisi.jinianri.ui.components.CardSurface
 import com.ailisi.jinianri.ui.components.GlassBackdrop
+import com.ailisi.jinianri.ui.components.Kicker
+import com.ailisi.jinianri.ui.components.Rule
+import com.ailisi.jinianri.ui.components.ScreenMasthead
 import com.ailisi.jinianri.ui.components.eventIconOf
-import com.ailisi.jinianri.ui.theme.AppHairline
+import com.ailisi.jinianri.ui.theme.AppSerif
 import java.time.LocalDate
 
 /**
@@ -91,13 +92,8 @@ fun HolidayImportScreen(
             containerColor = Color.Transparent,
             topBar = {
                 TopAppBar(
-                    title = {
-                        Text(
-                            text = "节日导入",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    },
+                    // 页名放进内容区的页眉里，顶栏只保留返回
+                    title = {},
                     navigationIcon = {
                         IconButton(onClick = onBack) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
@@ -111,36 +107,38 @@ fun HolidayImportScreen(
                     color = Color.Transparent,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Button(
-                        onClick = {
-                            viewModel.importFestivals(chosen) { count ->
-                                Toast.makeText(
-                                    context,
-                                    if (count > 0) "已导入 $count 个节日" else "没有可导入的节日",
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                                onBack()
-                            }
-                        },
-                        enabled = chosen.isNotEmpty(),
-                        shape = RoundedCornerShape(22.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(horizontal = 20.dp, vertical = 12.dp)
-                            .height(54.dp),
-                    ) {
-                        Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            if (chosen.isEmpty()) "请选择要导入的节日" else "导入选中的 ${chosen.size} 个节日",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                        )
+                    Column {
+                        Rule(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.9f))
+                        Button(
+                            onClick = {
+                                viewModel.importFestivals(chosen) { count ->
+                                    Toast.makeText(
+                                        context,
+                                        if (count > 0) "已导入 $count 个节日" else "没有可导入的节日",
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                    onBack()
+                                }
+                            },
+                            enabled = chosen.isNotEmpty(),
+                            shape = RoundedCornerShape(2.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(horizontal = 22.dp, vertical = 12.dp)
+                                .height(50.dp),
+                        ) {
+                            Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                if (chosen.isEmpty()) "请选择要导入的节日" else "导入选中的 ${chosen.size} 个节日",
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
                     }
                 }
             },
@@ -149,16 +147,22 @@ fun HolidayImportScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 4.dp, bottom = 24.dp),
             ) {
+                item {
+                    ScreenMasthead(
+                        kicker = "日历 · 节日",
+                        title = "节日导入",
+                    )
+                }
+
                 item {
                     Text(
                         "勾选想要的节日，导入后归入「节日」分类，并出现在首页与农历页里。" +
                             "节日日期每年自动重算（含节气与「第几个星期几」的节日）。",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
+                        modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
                     )
                 }
 
@@ -170,7 +174,10 @@ fun HolidayImportScreen(
                             selected = selected,
                         )
                     }
-                    items(group.festivals, key = { "${group.name}-${it.name}" }) { festival ->
+                    itemsIndexed(
+                        group.festivals,
+                        key = { _, festival -> "${group.name}-${festival.name}" },
+                    ) { index, festival ->
                         FestivalRow(
                             festival = festival,
                             today = today,
@@ -178,6 +185,10 @@ fun HolidayImportScreen(
                             checked = selected[festival.name] == true,
                             onToggle = { selected[festival.name] = !(selected[festival.name] ?: false) },
                         )
+                        // 行间细线：只画在组内两行之间，组头自己带一条分节线
+                        if (index < group.festivals.lastIndex) {
+                            Rule(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.9f))
+                        }
                     }
                 }
             }
@@ -194,36 +205,35 @@ private fun GroupHeader(
     val selectable = group.festivals.filter { it.name !in importedNames }
     val allSelected = selectable.isNotEmpty() && selectable.all { selected[it.name] == true }
 
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 4.dp, top = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(top = 16.dp),
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                group.name,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                group.note,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (selectable.isNotEmpty()) {
-            TextButton(onClick = {
-                selectable.forEach { selected[it.name] = !allSelected }
-            }) {
+        Rule()
+        Spacer(Modifier.height(11.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Kicker(group.name)
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    if (allSelected) "取消全选" else "全选",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    group.note,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            if (selectable.isNotEmpty()) {
+                TextButton(onClick = {
+                    selectable.forEach { selected[it.name] = !allSelected }
+                }) {
+                    Text(
+                        if (allSelected) "取消全选" else "全选",
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+            }
         }
+        Spacer(Modifier.height(5.dp))
     }
 }
 
@@ -238,77 +248,64 @@ private fun FestivalRow(
     val icon = eventIconOf(festival.icon)
     val next = remember(festival, today) { festival.nextDate(today) }
     val breakDays = HolidayCalendar.breakDaysOf(festival.name)
-    val tint = MaterialTheme.colorScheme.primary
 
-    CardSurface(
-        shape = RoundedCornerShape(18.dp),
-        containerColor = Color.White,
-        borderColor = AppHairline,
-        onClick = if (imported) null else onToggle,
-        modifier = Modifier.fillMaxWidth(),
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            // 已导入的行保持不可点击，和原来一致
+            .then(if (imported) Modifier else Modifier.clickable(onClick = onToggle))
+            .padding(vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // 节日图标：直接放在纸面上
-            if (icon != null) {
-                Image(
-                    painter = painterResource(icon.resId),
-                    contentDescription = icon.label,
-                    modifier = Modifier.size(24.dp),
-                )
-                Spacer(Modifier.width(12.dp))
-            }
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        festival.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    if (breakDays != null) {
-                        Spacer(Modifier.width(6.dp))
-                        Tag(text = "放假 $breakDays 天", color = Color(0xFFE53935))
-                    }
-                }
-                Spacer(Modifier.height(2.dp))
+        // 节日图标：直接放在纸面上，不加色块底
+        if (icon != null) {
+            Image(
+                painter = painterResource(icon.resId),
+                contentDescription = icon.label,
+                modifier = Modifier.size(22.dp),
+            )
+            Spacer(Modifier.width(13.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    buildString {
-                        append(festival.dateText(today.year))
-                        if (next != null) {
-                            append("，")
-                            append(if (next.year == today.year) "今年 " else "明年 ")
-                            append("${next.monthValue}月${next.dayOfMonth}日")
-                        }
+                    festival.name,
+                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = AppSerif),
+                    color = if (imported) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
                     },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (breakDays != null) {
+                    Spacer(Modifier.width(8.dp))
+                    Kicker("放假 $breakDays 天")
+                }
             }
-            Spacer(Modifier.width(8.dp))
-            if (imported) {
-                Tag(text = "已导入", color = MaterialTheme.colorScheme.outline)
-            } else {
-                Checkbox(
-                    checked = checked,
-                    onCheckedChange = { onToggle() },
-                    colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary),
-                )
-            }
+            Spacer(Modifier.height(3.dp))
+            Text(
+                buildString {
+                    append(festival.dateText(today.year))
+                    if (next != null) {
+                        append("，")
+                        append(if (next.year == today.year) "今年 " else "明年 ")
+                        append("${next.monthValue}月${next.dayOfMonth}日")
+                    }
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        if (imported) {
+            // 「已导入」用主题色小标签标出，同时整行变灰、不可点
+            Kicker("已导入", color = MaterialTheme.colorScheme.primary)
+        } else {
+            Checkbox(
+                checked = checked,
+                onCheckedChange = { onToggle() },
+                colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary),
+            )
         }
     }
-}
-
-@Composable
-private fun Tag(text: String, color: Color) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelSmall,
-        color = color,
-        modifier = Modifier.padding(horizontal = 2.dp),
-    )
 }

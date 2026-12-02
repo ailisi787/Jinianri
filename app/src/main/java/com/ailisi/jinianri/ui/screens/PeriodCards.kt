@@ -24,20 +24,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ailisi.jinianri.ui.EventCard
 import com.ailisi.jinianri.ui.components.CardSurface
+import com.ailisi.jinianri.ui.components.Kicker
 import com.ailisi.jinianri.ui.components.eventIconOf
 import com.ailisi.jinianri.ui.theme.AppHairline
+import com.ailisi.jinianri.ui.theme.AppNumberStyle
+import com.ailisi.jinianri.ui.theme.AppSerif
 
 /** 经期语义色：低饱和的干玫瑰，只用于标记，不用于大面积填充 */
 internal val PeriodRose = Color(0xFFA6455E)
-
-/** 经期卡片的浅色底 */
-internal val PeriodRoseWash = Color(0xFFF7EDF0)
 
 /** 卡片上要展示的一组文案 */
 private data class PeriodStatus(
@@ -100,8 +99,8 @@ internal fun PeriodRow(
 
     CardSurface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        containerColor = Color.White,
+        shape = RoundedCornerShape(3.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         borderColor = AppHairline,
         onClick = onClick,
         enableGlass = glass,
@@ -110,7 +109,7 @@ internal fun PeriodRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // 图标直接放在纸面上
@@ -139,13 +138,16 @@ internal fun PeriodRow(
             Column(Modifier.weight(1f)) {
                 Text(
                     text = card.event.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = AppSerif,
+                        fontSize = 17.sp,
+                        lineHeight = 23.sp,
+                    ),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     text = buildString {
                         append(status.footnote)
@@ -161,8 +163,10 @@ internal fun PeriodRow(
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     status.value,
-                    fontSize = if (status.unit.isEmpty()) 15.sp else 20.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    style = AppNumberStyle.copy(
+                        fontSize = if (status.unit.isEmpty()) 18.sp else 27.sp,
+                        lineHeight = if (status.unit.isEmpty()) 24.sp else 29.sp,
+                    ),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 if (status.unit.isNotEmpty()) {
@@ -171,7 +175,7 @@ internal fun PeriodRow(
                         status.unit,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 2.dp),
+                        modifier = Modifier.padding(bottom = 3.dp),
                     )
                 }
             }
@@ -192,8 +196,8 @@ internal fun PeriodGridCard(
     val eventIcon = eventIconOf(card.event.iconKey)
 
     CardSurface(
-        shape = RoundedCornerShape(18.dp),
-        containerColor = Color.White,
+        shape = RoundedCornerShape(3.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         borderColor = AppHairline,
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
@@ -203,7 +207,7 @@ internal fun PeriodGridCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(16.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -216,19 +220,10 @@ internal fun PeriodGridCard(
                         .background(PeriodRose)
                 )
                 Spacer(Modifier.width(6.dp))
-                Text(
-                    text = "经期",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Kicker("经期")
                 if (card.period?.irregular == true) {
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "不规律",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline,
-                        fontSize = 10.sp,
-                    )
+                    Spacer(Modifier.width(8.dp))
+                    Kicker("不规律", color = MaterialTheme.colorScheme.outline)
                 }
                 Spacer(Modifier.weight(1f))
                 if (eventIcon != null) {
@@ -244,29 +239,28 @@ internal fun PeriodGridCard(
 
             Text(
                 text = card.event.title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = 18.sp,
+                    lineHeight = 24.sp,
+                ),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
 
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(9.dp))
 
-            Text(
-                text = status.kicker,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 11.sp,
-            )
-            Spacer(Modifier.height(1.dp))
+            Kicker(status.kicker, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     text = status.value,
-                    fontSize = if (status.unit.isEmpty()) 20.sp else 30.sp,
-                    lineHeight = if (status.unit.isEmpty()) 26.sp else 32.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = AppNumberStyle.copy(
+                        fontSize = if (status.unit.isEmpty()) 20.sp else 34.sp,
+                        lineHeight = if (status.unit.isEmpty()) 26.sp else 38.sp,
+                    ),
                     color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
                 )
                 if (status.unit.isNotEmpty()) {
                     Spacer(Modifier.width(3.dp))
@@ -274,18 +268,17 @@ internal fun PeriodGridCard(
                         text = status.unit,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 4.dp),
+                        modifier = Modifier.padding(bottom = 6.dp),
                     )
                 }
             }
 
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
 
             Text(
                 text = status.footnote,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.outline,
-                fontSize = 11.sp,
             )
         }
     }

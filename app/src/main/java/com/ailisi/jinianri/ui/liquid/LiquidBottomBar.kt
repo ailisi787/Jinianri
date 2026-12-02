@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.ailisi.jinianri.ui.components.readableCategoryColor
 import com.kyant.backdrop.Backdrop
 
 /**
@@ -33,6 +34,8 @@ fun LiquidBottomBar(
         onTabSelected = onSelected,
         backdrop = backdrop,
         tabsCount = 3,
+        // 浅色主题（樱花粉、抹茶绿等）直接当选中色会看不清，压深一点
+        accentColor = readableCategoryColor(MaterialTheme.colorScheme.primary),
         modifier = modifier,
     ) {
         BottomTabItem("首页", Icons.Filled.Home) { onSelected(0) }

@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ailisi.jinianri.data.EventEntity
@@ -66,7 +67,10 @@ import com.ailisi.jinianri.domain.PeriodPrediction
 import com.ailisi.jinianri.domain.PeriodRules
 import com.ailisi.jinianri.ui.MainViewModel
 import com.ailisi.jinianri.ui.components.GlassBackdrop
+import com.ailisi.jinianri.ui.components.Kicker
+import com.ailisi.jinianri.ui.components.Rule
 import com.ailisi.jinianri.ui.components.SolarDatePickerDialog
+import com.ailisi.jinianri.ui.theme.AppNumberStyle
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
@@ -140,8 +144,9 @@ internal fun PeriodDetailScreen(
                     title = {
                         Text(
                             text = event.title.ifBlank { "经期记录" },
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     },
                     navigationIcon = {
@@ -373,11 +378,9 @@ private fun shortDay(date: LocalDate): String = "${date.monthValue}月${date.day
 /** 细线分节：代替卡片堆叠 */
 @Composable
 private fun PeriodRule() {
-    HorizontalDivider(
-        modifier = Modifier.padding(vertical = 18.dp),
-        thickness = 0.5.dp,
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-    )
+    Box(modifier = Modifier.padding(vertical = 20.dp)) {
+        Rule(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.9f))
+    }
 }
 
 /** 顶部状态：整页唯一的视觉重点 */
@@ -426,38 +429,36 @@ private fun PeriodHero(
                     .background(PeriodRose)
             )
             Spacer(Modifier.width(7.dp))
-            Text(
-                kicker,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Kicker(kicker)
         }
 
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(10.dp))
 
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 big,
-                fontSize = if (unit.isEmpty()) 32.sp else 52.sp,
-                lineHeight = if (unit.isEmpty()) 38.sp else 56.sp,
-                fontWeight = FontWeight.Bold,
+                style = AppNumberStyle.copy(
+                    fontSize = if (unit.isEmpty()) 34.sp else 64.sp,
+                    lineHeight = if (unit.isEmpty()) 40.sp else 66.sp,
+                    fontWeight = FontWeight.Normal,
+                ),
                 color = MaterialTheme.colorScheme.onSurface,
             )
             if (unit.isNotEmpty()) {
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(7.dp))
                 Text(
                     unit,
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 8.dp),
+                    modifier = Modifier.padding(bottom = 12.dp),
                 )
             }
         }
 
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
             note,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (prediction.ongoingTooLong) {
@@ -482,18 +483,17 @@ private fun PeriodHero(
         Button(
             onClick = if (hasOpen) onEnd else onStart,
             enabled = enabled,
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(2.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
             ),
-            contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
-            modifier = Modifier.height(44.dp),
+            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+            modifier = Modifier.height(46.dp),
         ) {
             Text(
                 if (hasOpen) "记录结束" else "经期来了",
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
             )
         }
 
@@ -512,16 +512,11 @@ private fun PeriodHero(
 @Composable
 private fun StatInline(label: String, value: String) {
     Row(verticalAlignment = Alignment.Bottom) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.outline,
-        )
+        Kicker(label, color = MaterialTheme.colorScheme.outline)
         Spacer(Modifier.width(6.dp))
         Text(
             value,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurface,
         )
     }
@@ -550,8 +545,7 @@ private fun PeriodCalendar(
         ) {
             Text(
                 "${shownMonth.year}年${shownMonth.monthValue}月",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Spacer(Modifier.weight(1f))
@@ -657,13 +651,13 @@ private fun PeriodDayCell(
         modifier = modifier
             .padding(1.dp)
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(2.dp))
             .then(
                 if (isToday) {
                     Modifier.border(
                         0.8.dp,
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f),
-                        RoundedCornerShape(10.dp),
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
+                        RoundedCornerShape(2.dp),
                     )
                 } else Modifier
             )
@@ -677,8 +671,11 @@ private fun PeriodDayCell(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 "${date.dayOfMonth}",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                style = AppNumberStyle.copy(
+                    fontSize = 14.sp,
+                    lineHeight = 17.sp,
+                    fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal,
+                ),
                 color = if (isToday) MaterialTheme.colorScheme.onSurface
                 else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
             )
@@ -733,13 +730,8 @@ private fun PeriodHistory(
     onDelete: (PeriodCycleEntity) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            "历史周期",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Spacer(Modifier.height(4.dp))
+        Kicker("历史周期")
+        Spacer(Modifier.height(10.dp))
         if (cycles.isEmpty()) {
             Text(
                 "还没有记录",
@@ -792,10 +784,10 @@ private fun HistoryRow(
                     append(shortDay(start))
                     if (end != null) append(" — ${shortDay(end)}")
                 },
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(3.dp))
             Text(
                 buildString {
                     if (duration != null) append("$duration 天") else append("进行中")

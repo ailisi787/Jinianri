@@ -1,5 +1,6 @@
 package com.ailisi.jinianri.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,13 +36,9 @@ import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -69,9 +66,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ailisi.jinianri.data.EventEntity
 import com.ailisi.jinianri.domain.DateEngine
 import com.ailisi.jinianri.ui.MainViewModel
@@ -80,10 +75,14 @@ import com.ailisi.jinianri.ui.components.CategoryColorOptions
 import com.ailisi.jinianri.ui.components.CategoryIconOptions
 import com.ailisi.jinianri.ui.components.EventIconGroups
 import com.ailisi.jinianri.ui.components.GlassBackdrop
+import com.ailisi.jinianri.ui.components.Kicker
+import com.ailisi.jinianri.ui.components.Rule
 import com.ailisi.jinianri.ui.components.SolarDatePickerDialog
 import com.ailisi.jinianri.ui.components.colorOf
 import com.ailisi.jinianri.ui.components.eventIconOf
 import com.ailisi.jinianri.ui.components.iconOf
+import com.ailisi.jinianri.ui.theme.AppHairline
+import com.ailisi.jinianri.ui.theme.onColor
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -125,6 +124,15 @@ fun EditorScreen(
     var lunarDateError by remember { mutableStateOf(false) }
     var periodDateError by remember { mutableStateOf(false) }
 
+    val segColors = SegmentedButtonDefaults.colors(
+        activeContainerColor = MaterialTheme.colorScheme.primary,
+        activeContentColor = MaterialTheme.colorScheme.onPrimary,
+        activeBorderColor = MaterialTheme.colorScheme.primary,
+        inactiveContainerColor = Color.Transparent,
+        inactiveContentColor = MaterialTheme.colorScheme.onSurface,
+        inactiveBorderColor = AppHairline,
+    )
+
     // 加载已有事件
     LaunchedEffect(eventId) {
         if (eventId > 0) {
@@ -159,15 +167,14 @@ fun EditorScreen(
                 TopAppBar(
                     title = {
                         val isPeriodKind = kind == EventEntity.KIND_PERIOD
-                        Text(
-                            when {
+                        Kicker(
+                            text = when {
                                 eventId > 0 && isPeriodKind -> "编辑经期记录"
                                 eventId > 0 -> "编辑纪念日"
                                 isPeriodKind -> "添加经期记录"
                                 else -> "添加纪念日"
                             },
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     },
                     navigationIcon = {
@@ -213,7 +220,10 @@ fun EditorScreen(
                     periodFormItems(
                         isNew = eventId <= 0,
                         title = title,
-                        onTitle = { title = it },
+                        onTitle = {
+                            title = it
+                            titleError = false
+                        },
                         titleError = titleError,
                         iconKey = iconKey,
                         onPickIcon = { showIconPicker = true },
@@ -237,15 +247,12 @@ fun EditorScreen(
                 item {
                     CardSurface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(3.dp),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        borderColor = AppHairline,
                     ) {
                         Column(modifier = Modifier.padding(18.dp)) {
-                            Text(
-                                "基本信息",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.Medium,
-                            )
+                            Kicker("基本信息")
                             Spacer(Modifier.height(14.dp))
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -256,13 +263,12 @@ fun EditorScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(60.dp)
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f))
+                                        .clip(RoundedCornerShape(4.dp))
                                         .border(
-                                            1.5.dp,
-                                            if (selectedIcon != null) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                                            RoundedCornerShape(18.dp),
+                                            width = if (selectedIcon != null) 1.5.dp else 0.8.dp,
+                                            color = if (selectedIcon != null) MaterialTheme.colorScheme.primary
+                                            else AppHairline,
+                                            shape = RoundedCornerShape(4.dp),
                                         )
                                         .clickable { showIconPicker = true },
                                     contentAlignment = Alignment.Center,
@@ -278,14 +284,13 @@ fun EditorScreen(
                                             Icon(
                                                 Icons.Filled.EmojiEmotions,
                                                 contentDescription = "选择图标",
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(26.dp),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(24.dp),
                                             )
                                             Text(
                                                 "图标",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.primary,
-                                                fontSize = 10.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
                                         }
                                     }
@@ -305,10 +310,10 @@ fun EditorScreen(
                                         { Text("请输入名称") }
                                     } else null,
                                     singleLine = true,
-                                    shape = RoundedCornerShape(18.dp),
+                                    shape = RoundedCornerShape(2.dp),
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                        unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
+                                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                                     ),
                                     modifier = Modifier.weight(1f),
                                 )
@@ -321,15 +326,12 @@ fun EditorScreen(
                 item {
                     CardSurface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(3.dp),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        borderColor = AppHairline,
                     ) {
                         Column(modifier = Modifier.padding(18.dp)) {
-                            Text(
-                                "日期设定",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.Medium,
-                            )
+                            Kicker("日期设定")
                             Spacer(Modifier.height(14.dp))
 
                             // 公历 / 农历分段切换
@@ -337,16 +339,26 @@ fun EditorScreen(
                                 SegmentedButton(
                                     selected = !isLunar,
                                     onClick = { isLunar = false },
-                                    shape = SegmentedButtonDefaults.itemShape(0, 2),
+                                    shape = SegmentedButtonDefaults.itemShape(
+                                        index = 0,
+                                        count = 2,
+                                        baseShape = RoundedCornerShape(2.dp),
+                                    ),
+                                    colors = segColors,
                                 ) {
-                                    Text("公历 (阳历)", fontWeight = if (!isLunar) FontWeight.Bold else FontWeight.Normal)
+                                    Text("公历 (阳历)", style = MaterialTheme.typography.labelMedium)
                                 }
                                 SegmentedButton(
                                     selected = isLunar,
                                     onClick = { isLunar = true },
-                                    shape = SegmentedButtonDefaults.itemShape(1, 2),
+                                    shape = SegmentedButtonDefaults.itemShape(
+                                        index = 1,
+                                        count = 2,
+                                        baseShape = RoundedCornerShape(2.dp),
+                                    ),
+                                    colors = segColors,
                                 ) {
-                                    Text("农历 (阴历)", fontWeight = if (isLunar) FontWeight.Bold else FontWeight.Normal)
+                                    Text("农历 (阴历)", style = MaterialTheme.typography.labelMedium)
                                 }
                             }
 
@@ -354,12 +366,9 @@ fun EditorScreen(
 
                             // 大号日期展示卡片（点击呼出选择器）
                             Surface(
-                                shape = RoundedCornerShape(18.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-                                border = androidx.compose.foundation.BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                                ),
+                                shape = RoundedCornerShape(2.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                border = BorderStroke(0.8.dp, AppHairline),
                                 onClick = {
                                     if (isLunar) showLunarPicker = true else showSolarPicker = true
                                 },
@@ -371,27 +380,16 @@ fun EditorScreen(
                                         .padding(horizontal = 16.dp, vertical = 14.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(42.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            Icons.Filled.DateRange,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(22.dp),
-                                        )
-                                    }
-                                    Spacer(Modifier.width(14.dp))
+                                    Icon(
+                                        Icons.Filled.DateRange,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                    Spacer(Modifier.width(12.dp))
                                     Column(Modifier.weight(1f)) {
-                                        Text(
-                                            if (isLunar) "农历日期" else "公历日期",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
+                                        Kicker(if (isLunar) "农历日期" else "公历日期")
+                                        Spacer(Modifier.height(4.dp))
                                         Text(
                                             if (isLunar) {
                                                 "农历 " + DateEngine.lunarMonthDayText(lunarMonth, lunarDay, lunarYear)
@@ -399,14 +397,14 @@ fun EditorScreen(
                                                 "${solarDate.year}年 ${solarDate.monthValue}月 ${solarDate.dayOfMonth}日"
                                             },
                                             style = MaterialTheme.typography.titleLarge,
-                                            fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.onSurface,
                                         )
                                     }
                                     Icon(
                                         Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                         contentDescription = "修改日期",
-                                        tint = MaterialTheme.colorScheme.primary,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp),
                                     )
                                 }
                             }
@@ -423,28 +421,32 @@ fun EditorScreen(
                             }
 
                             Spacer(Modifier.height(14.dp))
+                            Rule()
 
                             // 每年重复开关
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.5f))
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    .padding(vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(
                                     Icons.Filled.Repeat,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
                                 )
-                                Spacer(Modifier.width(12.dp))
+                                Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text("每年重复", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        "每年重复",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Spacer(Modifier.height(2.dp))
                                     Text(
                                         "生日、纪念日开启；一次性事件（如考试）关闭",
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
@@ -461,38 +463,41 @@ fun EditorScreen(
                 item {
                     CardSurface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(3.dp),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        borderColor = AppHairline,
                     ) {
                         Column(modifier = Modifier.padding(18.dp)) {
-                            Text(
-                                "计时与提醒",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.Medium,
-                            )
+                            Kicker("计时与提醒")
                             Spacer(Modifier.height(14.dp))
 
                             // 计时方式
-                            Text(
-                                "计时方向",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Kicker("计时方向")
                             Spacer(Modifier.height(8.dp))
                             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                                 SegmentedButton(
                                     selected = !countUp,
                                     onClick = { countUp = false },
-                                    shape = SegmentedButtonDefaults.itemShape(0, 2),
+                                    shape = SegmentedButtonDefaults.itemShape(
+                                        index = 0,
+                                        count = 2,
+                                        baseShape = RoundedCornerShape(2.dp),
+                                    ),
+                                    colors = segColors,
                                 ) {
-                                    Text("倒计时 (还剩 X 天)")
+                                    Text("倒计时 (还剩 X 天)", style = MaterialTheme.typography.labelMedium)
                                 }
                                 SegmentedButton(
                                     selected = countUp,
                                     onClick = { countUp = true },
-                                    shape = SegmentedButtonDefaults.itemShape(1, 2),
+                                    shape = SegmentedButtonDefaults.itemShape(
+                                        index = 1,
+                                        count = 2,
+                                        baseShape = RoundedCornerShape(2.dp),
+                                    ),
+                                    colors = segColors,
                                 ) {
-                                    Text("正计时 (已过 X 天)")
+                                    Text("正计时 (已过 X 天)", style = MaterialTheme.typography.labelMedium)
                                 }
                             }
 
@@ -503,15 +508,11 @@ fun EditorScreen(
                                 Icon(
                                     Icons.Filled.Notifications,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp),
                                 )
                                 Spacer(Modifier.width(6.dp))
-                                Text(
-                                    "提前提醒",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                Kicker("提前提醒")
                             }
                             Spacer(Modifier.height(10.dp))
                             FlowRow(
@@ -526,16 +527,10 @@ fun EditorScreen(
                                     7 to "提前 7 天",
                                     30 to "提前 30 天",
                                 ).forEach { (value, label) ->
-                                    val isSelected = remindDays == value
-                                    FilterChip(
-                                        selected = isSelected,
+                                    PaperChip(
+                                        label = label,
+                                        selected = remindDays == value,
                                         onClick = { remindDays = value },
-                                        label = { Text(label) },
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                        ),
-                                        shape = RoundedCornerShape(12.dp),
                                     )
                                 }
                             }
@@ -547,65 +542,50 @@ fun EditorScreen(
                 item {
                     CardSurface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(3.dp),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        borderColor = AppHairline,
                     ) {
                         Column(modifier = Modifier.padding(18.dp)) {
-                            Text(
-                                "所属分类",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.Medium,
-                            )
+                            Kicker("所属分类")
                             Spacer(Modifier.height(12.dp))
                             LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 items(categories.size) { index ->
                                     val category = categories[index]
                                     val isSelected = categoryId == category.id
                                     val catColor = colorOf(category.color)
-                                    FilterChip(
+                                    PaperChip(
+                                        label = category.name,
                                         selected = isSelected,
                                         onClick = { categoryId = category.id },
-                                        label = {
-                                            Text(
-                                                category.name,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                            )
-                                        },
-                                        leadingIcon = {
+                                        leading = {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(16.dp)
+                                                    .size(5.dp)
                                                     .clip(CircleShape)
-                                                    .background(catColor),
+                                                    .background(
+                                                        if (isSelected) MaterialTheme.colorScheme.onPrimary
+                                                        else catColor
+                                                    ),
                                             )
                                         },
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = catColor.copy(alpha = 0.18f),
-                                            selectedLabelColor = catColor,
-                                        ),
-                                        border = if (isSelected) {
-                                            androidx.compose.foundation.BorderStroke(1.5.dp, catColor)
-                                        } else null,
-                                        shape = RoundedCornerShape(14.dp),
                                     )
                                 }
                                 item {
-                                    AssistChip(
+                                    PaperChip(
+                                        label = "新建分类",
+                                        selected = false,
                                         onClick = { showCategoryDialog = true },
-                                        label = { Text("新建分类") },
-                                        leadingIcon = {
+                                        leading = {
                                             Icon(
                                                 Icons.Filled.Add,
                                                 contentDescription = null,
-                                                modifier = Modifier.size(16.dp),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(14.dp),
                                             )
                                         },
-                                        colors = AssistChipDefaults.assistChipColors(
-                                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                        ),
-                                        shape = RoundedCornerShape(14.dp),
                                     )
                                 }
                             }
@@ -617,25 +597,22 @@ fun EditorScreen(
                 item {
                     CardSurface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(3.dp),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        borderColor = AppHairline,
                     ) {
                         Column(modifier = Modifier.padding(18.dp)) {
-                            Text(
-                                "备忘与故事",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.Medium,
-                            )
+                            Kicker("备忘与故事")
                             Spacer(Modifier.height(12.dp))
                             OutlinedTextField(
                                 value = note,
                                 onValueChange = { note = it },
                                 placeholder = { Text("记录下当时的感动、心愿或备忘事项（选填）...") },
                                 minLines = 3,
-                                shape = RoundedCornerShape(18.dp),
+                                shape = RoundedCornerShape(2.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                    unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
+                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                                 ),
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -706,22 +683,20 @@ fun EditorScreen(
                                 else -> viewModel.addEvent(entity) { id -> onSaved(id) }
                             }
                         },
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(2.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
-                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(54.dp),
+                            .height(50.dp),
                     ) {
-                        Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
                             if (kind == EventEntity.KIND_PERIOD) "保存经期" else "保存纪念日",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.labelLarge,
                         )
                     }
                 }
@@ -807,29 +782,29 @@ fun LunarPickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(3.dp),
         title = {
-            Text("选择农历日期", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("选择农历日期", style = MaterialTheme.typography.headlineSmall)
         },
         text = {
             Column {
                 // 实时选中的大字预览框
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                    shape = RoundedCornerShape(2.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(0.8.dp, AppHairline),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
                         "农历 " + DateEngine.lunarMonthDayText(month, day.coerceAtMost(maxDay), year),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                     )
                 }
                 Spacer(Modifier.height(14.dp))
                 // 年
-                Text("年份", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Kicker("年份")
                 Spacer(Modifier.height(4.dp))
                 WheelRow(
                     values = years,
@@ -839,7 +814,7 @@ fun LunarPickerDialog(
                 )
                 Spacer(Modifier.height(8.dp))
                 // 月
-                Text("月份", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Kicker("月份")
                 Spacer(Modifier.height(4.dp))
                 WheelRow(
                     values = months,
@@ -852,7 +827,7 @@ fun LunarPickerDialog(
                 )
                 Spacer(Modifier.height(8.dp))
                 // 日
-                Text("日期", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Kicker("日期")
                 Spacer(Modifier.height(4.dp))
                 WheelRow(
                     values = (1..maxDay).toList(),
@@ -865,13 +840,15 @@ fun LunarPickerDialog(
         confirmButton = {
             Button(
                 onClick = { onConfirm(year, month, day.coerceAtMost(maxDay)) },
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(2.dp),
             ) {
-                Text("确定")
+                Text("确定", style = MaterialTheme.typography.labelLarge)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) {
+                Text("取消", style = MaterialTheme.typography.labelLarge)
+            }
         },
     )
 }
@@ -889,11 +866,10 @@ private fun WheelRow(
     ) {
         items(values.size) { index ->
             val v = values[index]
-            FilterChip(
+            PaperChip(
+                label = display(v),
                 selected = v == selected,
                 onClick = { onSelect(v) },
-                label = { Text(display(v), style = MaterialTheme.typography.labelMedium) },
-                shape = RoundedCornerShape(12.dp),
             )
         }
     }
@@ -916,8 +892,8 @@ fun CategoryEditDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(28.dp),
-        title = { Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
+        shape = RoundedCornerShape(3.dp),
+        title = { Text(title, style = MaterialTheme.typography.headlineSmall) },
         text = {
             Column(
                 modifier = Modifier
@@ -926,35 +902,26 @@ fun CategoryEditDialog(
             ) {
                 // 实时预览标签
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = colorOf(color).copy(alpha = 0.12f),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, colorOf(color).copy(alpha = 0.4f)),
+                    shape = RoundedCornerShape(2.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(0.8.dp, colorOf(color).copy(alpha = 0.5f)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(colorOf(color)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                iconOf(icon),
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
+                        Icon(
+                            iconOf(icon),
+                            contentDescription = null,
+                            tint = colorOf(color),
+                            modifier = Modifier.size(20.dp),
+                        )
                         Spacer(Modifier.width(10.dp))
                         Text(
                             name.ifBlank { "分类名称预览" },
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colorOf(color),
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                 }
@@ -973,16 +940,16 @@ fun CategoryEditDialog(
                         { Text("请输入分类名称") }
                     } else null,
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(2.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    ),
                     modifier = Modifier.fillMaxWidth(),
                 )
 
                 Spacer(Modifier.height(14.dp))
-                Text(
-                    "主题颜色",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Kicker("主题颜色")
                 Spacer(Modifier.height(8.dp))
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -992,9 +959,14 @@ fun CategoryEditDialog(
                         val isSelected = c == color
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
+                                .size(32.dp)
+                                .clip(RoundedCornerShape(4.dp))
                                 .background(colorOf(c))
+                                .border(
+                                    width = if (isSelected) 1.5.dp else 0.8.dp,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else AppHairline,
+                                    shape = RoundedCornerShape(4.dp),
+                                )
                                 .clickable { color = c },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -1002,8 +974,8 @@ fun CategoryEditDialog(
                                 Icon(
                                     Icons.Filled.Check,
                                     contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp),
+                                    tint = onColor(colorOf(c)),
+                                    modifier = Modifier.size(18.dp),
                                 )
                             }
                         }
@@ -1011,25 +983,34 @@ fun CategoryEditDialog(
                 }
 
                 Spacer(Modifier.height(14.dp))
-                Text(
-                    "专属图标",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Kicker("专属图标")
                 Spacer(Modifier.height(8.dp))
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(CategoryIconOptions.size) { index ->
                         val (key, vector) = CategoryIconOptions[index]
-                        FilterChip(
-                            selected = key == icon,
-                            onClick = { icon = key },
-                            label = {
-                                Icon(vector, contentDescription = key, modifier = Modifier.size(18.dp))
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                        )
+                        val isSelected = key == icon
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                                .border(
+                                    width = if (isSelected) 1.5.dp else 0.8.dp,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else AppHairline,
+                                    shape = RoundedCornerShape(4.dp),
+                                )
+                                .clickable { icon = key },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                vector,
+                                contentDescription = key,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -1043,13 +1024,15 @@ fun CategoryEditDialog(
                         onConfirm(name.trim(), color, icon)
                     }
                 },
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(2.dp),
             ) {
-                Text("保存")
+                Text("保存", style = MaterialTheme.typography.labelLarge)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) {
+                Text("取消", style = MaterialTheme.typography.labelLarge)
+            }
         },
     )
 }
@@ -1066,9 +1049,9 @@ fun EventIconPickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(3.dp),
         title = {
-            Text("选择 3D 图标", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("选择 3D 图标", style = MaterialTheme.typography.headlineSmall)
         },
         text = {
             Column(
@@ -1077,20 +1060,14 @@ fun EventIconPickerDialog(
                     .heightIn(max = 440.dp)
                     .verticalScroll(rememberScrollState()),
             ) {
-                FilterChip(
+                PaperChip(
+                    label = "不使用图标",
                     selected = selectedKey.isEmpty(),
                     onClick = { selectedKey = "" },
-                    label = { Text("不使用图标") },
-                    shape = RoundedCornerShape(12.dp),
                 )
                 EventIconGroups.forEach { (groupName, icons) ->
                     Spacer(Modifier.height(14.dp))
-                    Text(
-                        groupName,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+                    Kicker(groupName)
                     Spacer(Modifier.height(8.dp))
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1101,16 +1078,12 @@ fun EventIconPickerDialog(
                             Box(
                                 modifier = Modifier
                                     .size(52.dp)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(
-                                        if (selected) MaterialTheme.colorScheme.primaryContainer
-                                        else MaterialTheme.colorScheme.surfaceContainerLow
-                                    )
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
                                     .border(
-                                        if (selected) 2.dp else 1.dp,
-                                        if (selected) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                        RoundedCornerShape(16.dp),
+                                        width = if (selected) 1.5.dp else 0.8.dp,
+                                        color = if (selected) MaterialTheme.colorScheme.primary else AppHairline,
+                                        shape = RoundedCornerShape(4.dp),
                                     )
                                     .clickable {
                                         selectedKey = if (selected) "" else icon.key
@@ -1131,13 +1104,15 @@ fun EventIconPickerDialog(
         confirmButton = {
             Button(
                 onClick = { onConfirm(selectedKey) },
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(2.dp),
             ) {
-                Text("确定")
+                Text("确定", style = MaterialTheme.typography.labelLarge)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) {
+                Text("取消", style = MaterialTheme.typography.labelLarge)
+            }
         },
     )
 }

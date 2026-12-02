@@ -21,17 +21,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -51,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -62,9 +58,13 @@ import com.ailisi.jinianri.domain.DateEngine
 import com.ailisi.jinianri.domain.FestivalRules
 import com.ailisi.jinianri.ui.MainViewModel
 import com.ailisi.jinianri.ui.components.GlassBackdrop
+import com.ailisi.jinianri.ui.components.Kicker
+import com.ailisi.jinianri.ui.components.Rule
 import com.ailisi.jinianri.ui.components.colorOf
 import com.ailisi.jinianri.ui.components.eventIconOf
+import com.ailisi.jinianri.ui.components.readableCategoryColor
 import com.ailisi.jinianri.ui.theme.AppHairline
+import com.ailisi.jinianri.ui.theme.AppNumberStyle
 import java.time.DayOfWeek
 import java.time.LocalDate
 
@@ -130,11 +130,7 @@ fun DetailScreen(
             topBar = {
                 TopAppBar(
                     title = {
-                        Text(
-                            text = "纪念日详情",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
+                        Kicker("纪念日详情", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
@@ -183,17 +179,9 @@ fun DetailScreen(
                                 .background(color.copy(alpha = 0.85f))
                         )
                         Spacer(Modifier.width(7.dp))
-                        Text(
-                            text = category.name,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Kicker(category.name)
                     } else {
-                        Text(
-                            text = "未分类",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.outline,
-                        )
+                        Kicker("未分类", color = MaterialTheme.colorScheme.outline)
                     }
                     if (e.repeatYearly) {
                         Spacer(Modifier.width(8.dp))
@@ -214,52 +202,46 @@ fun DetailScreen(
                     }
                 }
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
 
                 Text(
                     text = e.title,
-                    fontSize = 24.sp,
-                    lineHeight = 30.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.headlineLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(18.dp))
 
                 if (isTodayEvent) {
                     Text(
                         text = "就是今天",
-                        fontSize = 34.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.displayMedium,
+                        color = readableCategoryColor(MaterialTheme.colorScheme.primary),
                     )
                 } else {
+                    Kicker(numberLabel, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(4.dp))
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
-                            text = numberLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 12.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
                             text = "$numberValue",
-                            fontSize = 54.sp,
-                            lineHeight = 56.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = AppNumberStyle.copy(
+                                fontSize = 76.sp,
+                                lineHeight = 78.sp,
+                                fontWeight = FontWeight.Normal,
+                            ),
                             color = MaterialTheme.colorScheme.onSurface,
                         )
-                        Spacer(Modifier.width(5.dp))
+                        Spacer(Modifier.width(6.dp))
                         Text(
                             text = "天",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 9.dp),
+                            modifier = Modifier.padding(bottom = 13.dp),
                         )
                     }
                 }
 
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
 
                 Text(
                     text = if (e.repeatYearly) {
@@ -267,21 +249,18 @@ fun DetailScreen(
                     } else {
                         "目标日 ${timing.nextDate.year}年${timing.nextDate.monthValue}月${timing.nextDate.dayOfMonth}日 $nextDayOfWeek"
                     },
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.outline,
                 )
 
-                Spacer(Modifier.height(20.dp))
-                HorizontalDivider(
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(26.dp))
+                Kicker("记录信息")
+                Spacer(Modifier.height(10.dp))
+                Rule()
 
                 // 结构化信息：细线分隔的三行，不再装进卡片
                 val solar = LocalDate.ofEpochDay(e.dateEpochDay)
                 DetailRow(
-                    icon = Icons.Filled.CalendarMonth,
                     label = if (e.isLunar) "农历日期" else "公历日期",
                     value = if (e.isLunar) {
                         "农历 " + DateEngine.lunarMonthDayText(
@@ -294,7 +273,6 @@ fun DetailScreen(
                 )
                 RowRule()
                 DetailRow(
-                    icon = Icons.Filled.Repeat,
                     label = "重复规则",
                     value = if (e.repeatYearly) {
                         when {
@@ -306,7 +284,6 @@ fun DetailScreen(
                 )
                 RowRule()
                 DetailRow(
-                    icon = Icons.Filled.Notifications,
                     label = "提前提醒",
                     value = when (e.remindDaysBefore) {
                         null -> "不提醒"
@@ -314,25 +291,19 @@ fun DetailScreen(
                         else -> "提前 ${e.remindDaysBefore} 天提醒"
                     },
                 )
+                RowRule()
 
                 if (e.note.isNotBlank()) {
-                    Spacer(Modifier.height(20.dp))
-                    HorizontalDivider(
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                    )
+                    Spacer(Modifier.height(26.dp))
+                    Kicker("备忘")
+                    Spacer(Modifier.height(10.dp))
+                    Rule()
                     Spacer(Modifier.height(16.dp))
-                    Text(
-                        text = "备忘",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(6.dp))
                     Text(
                         text = e.note,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface,
-                        lineHeight = 22.sp,
+                        lineHeight = 24.sp,
                     )
                 }
 
@@ -347,8 +318,8 @@ fun DetailScreen(
                         onClick = { onEdit(e.id) },
                         modifier = Modifier
                             .weight(1f)
-                            .height(46.dp),
-                        shape = RoundedCornerShape(12.dp),
+                            .height(48.dp),
+                        shape = RoundedCornerShape(2.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -372,9 +343,9 @@ fun DetailScreen(
                         },
                         modifier = Modifier
                             .weight(1f)
-                            .height(46.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, AppHairline),
+                            .height(48.dp),
+                        shape = RoundedCornerShape(2.dp),
+                        border = BorderStroke(0.8.dp, AppHairline),
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = MaterialTheme.colorScheme.onSurface,
                         ),
@@ -413,36 +384,25 @@ fun DetailScreen(
 
 @Composable
 private fun RowRule() {
-    HorizontalDivider(
-        thickness = 0.5.dp,
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-    )
+    Rule(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.9f))
 }
 
 @Composable
 private fun DetailRow(
-    icon: ImageVector,
     label: String,
     value: String,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(vertical = 15.dp),
+        verticalAlignment = Alignment.Top,
     ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            modifier = Modifier.size(16.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-        )
-        Spacer(Modifier.width(14.dp))
-        Text(
-            label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(76.dp),
+        Kicker(
+            text = label,
+            modifier = Modifier
+                .width(86.dp)
+                .padding(top = 2.dp),
         )
         Text(
             value,

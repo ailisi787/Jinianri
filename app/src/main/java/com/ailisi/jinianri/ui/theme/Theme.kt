@@ -7,12 +7,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
 
+/** 纸面排版：直角为主，只留 2–4dp 的收边；圆胶囊只留给底栏与玻璃件 */
 private val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(24.dp),
+    extraSmall = RoundedCornerShape(2.dp),
+    small = RoundedCornerShape(2.dp),
+    medium = RoundedCornerShape(3.dp),
+    large = RoundedCornerShape(4.dp),
+    extraLarge = RoundedCornerShape(6.dp),
 )
 
 /**
@@ -25,12 +26,13 @@ private val AppShapes = Shapes(
  */
 @Composable
 fun JinianriTheme(
-    themeKey: String = "violet",
+    themeKey: String = "clay",
     content: @Composable () -> Unit,
 ) {
     val colorScheme = remember(themeKey) { schemeFor(paletteOf(themeKey)) }
     MaterialTheme(
         colorScheme = colorScheme,
+        typography = AppTypography,
         shapes = AppShapes,
         content = content,
     )

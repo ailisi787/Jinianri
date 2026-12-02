@@ -57,7 +57,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** 主题配色 key（持久化） */
-    private val _themeKey = MutableStateFlow(uiPrefs.getString("theme_key", "violet") ?: "violet")
+    private val _themeKey = MutableStateFlow(uiPrefs.getString("theme_key", "clay") ?: "clay")
     val themeKey: StateFlow<String> = _themeKey
 
     fun setTheme(key: String) {

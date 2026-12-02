@@ -4,6 +4,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 
 /**
  * 主题配色方案。
@@ -21,6 +22,7 @@ data class ThemePalette(
 )
 
 val ThemePalettes: List<ThemePalette> = listOf(
+    ThemePalette("clay", "陶土", "纸与墨", AppClayDeep, Color(0xFF8A6A4F)),
     ThemePalette("violet", "原野紫", "Material 3", Color(0xFF6750A4), Color(0xFF8E6F5B)),
     ThemePalette("indigo", "靛蓝", "GitHub Primer", Color(0xFF0969DA), Color(0xFF8250DF)),
     ThemePalette("sky", "晴空蓝", "Catppuccin Latte", Color(0xFF1E66F5), Color(0xFF04A5E5)),
@@ -46,25 +48,38 @@ fun paletteOf(key: String?): ThemePalette =
  * 改成偏暖的中性色后，彩色只剩主题主色和分类小圆点，页面安静下来。
  */
 internal val BaseLightColors: ColorScheme = lightColorScheme(
-    background = Color(0xFFF7F6F3),
-    onBackground = Color(0xFF1B1A18),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF1B1A18),
-    surfaceVariant = Color(0xFFF2F0EB),
-    // 小字号文本要过 WCAG AA（≥4.5:1）：次级文字比原来再深一点
-    onSurfaceVariant = Color(0xFF5F5A53),
-    surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFFAF9F6),
-    surfaceContainer = Color(0xFFF2F0EB),
-    surfaceContainerHigh = Color(0xFFEBE8E2),
-    surfaceContainerHighest = Color(0xFFE4E1DA),
-    outline = Color(0xFF7A746B),
-    outlineVariant = Color(0xFFE7E4DD),
+    background = AppPaper,
+    onBackground = AppInk,
+    surface = AppCard,
+    onSurface = AppInk,
+    surfaceVariant = AppSoft,
+    // 小字号文本要过 WCAG AA（≥4.5:1）：次级文字用 AppMuted（对纸面 5.4:1）
+    onSurfaceVariant = AppMuted,
+    surfaceContainerLowest = AppCard,
+    surfaceContainerLow = AppPaper,
+    surfaceContainer = AppSoft,
+    surfaceContainerHigh = Color(0xFFECE9E0),
+    surfaceContainerHighest = Color(0xFFE4E1D7),
+    // 小字也常用 outline：对纸面 4.9:1，过 AA
+    outline = Color(0xFF736D64),
+    outlineVariant = AppHairline,
     error = Color(0xFFB3261E),
     onError = Color(0xFFFFFFFF),
     errorContainer = Color(0xFFFFDAD6),
     onErrorContainer = Color(0xFF410002),
 )
+
+/**
+ * 主色上的文字颜色。
+ *
+ * 之前固定白色，樱花粉 / 抹茶绿这类浅主色上的白字只有 2–3:1。
+ * 按亮度选择白或墨色，14 套配色都能过 AA。
+ */
+internal fun onColor(background: Color): Color {
+    val luminance = background.luminance()
+    val whiteContrast = 1.05f / (luminance + 0.05f)
+    return if (whiteContrast >= 4.5f) Color.White else Color(0xFF1B1A18)
+}
 
 /** 由配色生成完整浅色 ColorScheme：容器色 = 主色向白/黑插值 */
 fun schemeFor(palette: ThemePalette): ColorScheme {
@@ -73,16 +88,17 @@ fun schemeFor(palette: ThemePalette): ColorScheme {
     val secondary = lerp(primary, tertiary, 0.5f)
     return BaseLightColors.copy(
         primary = primary,
-        onPrimary = Color.White,
+        onPrimary = onColor(primary),
         primaryContainer = lerp(primary, Color.White, 0.87f),
         onPrimaryContainer = lerp(primary, Color.Black, 0.4f),
         secondary = secondary,
-        onSecondary = Color.White,
+        onSecondary = onColor(secondary),
         secondaryContainer = lerp(secondary, Color.White, 0.87f),
         onSecondaryContainer = lerp(secondary, Color.Black, 0.4f),
         tertiary = tertiary,
-        onTertiary = Color.White,
+        onTertiary = onColor(tertiary),
         tertiaryContainer = lerp(tertiary, Color.White, 0.87f),
         onTertiaryContainer = lerp(tertiary, Color.Black, 0.4f),
+        surfaceTint = primary,
     )
 }

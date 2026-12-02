@@ -56,17 +56,23 @@ import com.ailisi.jinianri.ui.EventCard
 import com.ailisi.jinianri.ui.MainViewModel
 import com.ailisi.jinianri.ui.components.CardSurface
 import com.ailisi.jinianri.ui.components.GlassBackdrop
+import com.ailisi.jinianri.ui.components.Kicker
+import com.ailisi.jinianri.ui.components.ScreenMasthead
+import com.ailisi.jinianri.ui.components.SectionHeader
 import com.ailisi.jinianri.ui.components.colorOf
 import com.ailisi.jinianri.ui.components.eventIconOf
 import com.ailisi.jinianri.ui.components.iconOf
+import com.ailisi.jinianri.ui.components.readableCategoryColor
 import com.ailisi.jinianri.ui.theme.AppHairline
+import com.ailisi.jinianri.ui.theme.AppNumberStyle
+import com.ailisi.jinianri.ui.theme.AppSerif
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
-/** 放假标记色（中国红） */
-private val OffDayColor = Color(0xFFE53935)
+/** 放假标记色（中国红，对纸面 5.3:1，小字也过 AA） */
+private val OffDayColor = Color(0xFFC62828)
 
 @Composable
 fun LunarScreen(
@@ -162,12 +168,20 @@ fun LunarScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
+                item {
+                    ScreenMasthead(
+                        kicker = "JINIANRI · 农历",
+                        title = "农历",
+                        subtitle = "今日、节气与假期",
+                    )
+                }
+
                 // 1. 今日万年历 / 黄历卡片
                 item {
                     CardSurface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
-                        containerColor = Color.White,
+                        shape = RoundedCornerShape(3.dp),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                         borderColor = AppHairline,
                     ) {
                         Column(
@@ -180,17 +194,9 @@ fun LunarScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
-                                    "今日",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                Kicker("今日")
                                 Spacer(Modifier.weight(1f))
-                                Text(
-                                    weekdayText,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                Kicker(weekdayText)
                             }
 
                             Spacer(Modifier.height(12.dp))
@@ -198,8 +204,7 @@ fun LunarScreen(
                             // 公历大字
                             Text(
                                 "${today.year}年 ${today.monthValue}月 ${today.dayOfMonth}日",
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.headlineLarge,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
 
@@ -232,10 +237,9 @@ fun LunarScreen(
                                             .background(MaterialTheme.colorScheme.primary)
                                     )
                                     Spacer(Modifier.width(7.dp))
-                                    Text(
+                                    Kicker(
                                         "今天有 $todayEventsCount 个纪念日",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.primary,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
                             }
@@ -246,8 +250,8 @@ fun LunarScreen(
                 // 2. 月历卡片：有纪念日的日期显示圆点
                 item {
                     CardSurface(
-                        shape = RoundedCornerShape(20.dp),
-                        containerColor = Color.White,
+                        shape = RoundedCornerShape(3.dp),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                         borderColor = AppHairline,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -271,16 +275,18 @@ fun LunarScreen(
                                 ) {
                                     Text(
                                         "${shownMonth.year}年 ${shownMonth.monthValue}月",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.titleLarge,
                                         textAlign = TextAlign.Center,
                                     )
                                     // 若不是当前月，显示「回到今天」快捷胶囊
                                     if (shownMonth != YearMonth.from(today)) {
                                         Spacer(Modifier.width(8.dp))
                                         Surface(
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                                            shape = RoundedCornerShape(2.dp),
+                                            color = Color.Transparent,
+                                            border = androidx.compose.foundation.BorderStroke(
+                                                0.8.dp, MaterialTheme.colorScheme.outlineVariant
+                                            ),
                                             onClick = {
                                                 shownMonth = YearMonth.from(today)
                                                 selectedDay = today.dayOfMonth
@@ -290,8 +296,7 @@ fun LunarScreen(
                                                 "回到今天",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.primary,
-                                                fontWeight = FontWeight.SemiBold,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                             )
                                         }
                                     }
@@ -328,26 +333,22 @@ fun LunarScreen(
                 // 3. 即将到来的假期：连休天数一眼看清
                 item {
                     Column {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 4.dp, top = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                "即将到来的假期",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.weight(1f),
-                            )
-                            TextButton(onClick = onOpenHolidayImport) {
-                                Text("导入节日", fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                        Spacer(Modifier.height(6.dp))
+                        SectionHeader(
+                            label = "假期",
+                            title = "即将到来",
+                            trailing = {
+                                TextButton(onClick = onOpenHolidayImport) {
+                                    Text(
+                                        "导入节日",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            },
+                        )
                         CardSurface(
-                            shape = RoundedCornerShape(20.dp),
-                            containerColor = Color.White,
+                            shape = RoundedCornerShape(3.dp),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                             borderColor = AppHairline,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -380,8 +381,8 @@ fun LunarScreen(
                         val selectedDate = shownMonth.atDay(selectedDay!!)
                         val days = java.time.temporal.ChronoUnit.DAYS.between(today, selectedDate)
                         CardSurface(
-                            shape = RoundedCornerShape(20.dp),
-                            containerColor = Color.White,
+                            shape = RoundedCornerShape(3.dp),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                             borderColor = AppHairline,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -394,24 +395,22 @@ fun LunarScreen(
                                 Column(Modifier.weight(1f)) {
                                     Text(
                                         "${selectedDate.monthValue}月${selectedDate.dayOfMonth}日",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.titleLarge,
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
                                     Text(
                                         "农历 " + DateEngine.lunarTextOf(selectedDate),
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                                 Text(
                                     when {
                                         days > 0 -> "还有 $days 天"
-                                        days == 0L -> "就是今天 🎉"
+                                        days == 0L -> "就是今天"
                                         else -> "已过去 ${-days} 天"
                                     },
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary,
                                 )
                                 Spacer(Modifier.width(8.dp))
@@ -433,36 +432,33 @@ fun LunarScreen(
 
                 // 5. 当月/当天纪念日列表标题
                 item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 4.dp, top = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            when {
-                                selectedDay != null && listEvents.isNotEmpty() ->
-                                    "当天的纪念日 · ${listEvents.size} 个"
-                                selectedDay != null -> "当天的纪念日"
-                                monthEvents.isEmpty() -> "本月纪念日"
-                                else -> "本月纪念日 · ${monthEvents.size} 个"
-                            },
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (selectedDay != null) {
-                            TextButton(onClick = { selectedDay = null }) {
-                                Text("显示全月", fontWeight = FontWeight.SemiBold)
+                    SectionHeader(
+                        label = if (selectedDay != null) "当天" else "本月",
+                        title = when {
+                            selectedDay != null && listEvents.isNotEmpty() ->
+                                "纪念日 · ${listEvents.size} 个"
+                            selectedDay != null -> "纪念日"
+                            monthEvents.isEmpty() -> "纪念日"
+                            else -> "纪念日 · ${monthEvents.size} 个"
+                        },
+                        trailing = if (selectedDay != null) {
+                            {
+                                TextButton(onClick = { selectedDay = null }) {
+                                    Text(
+                                        "显示全月",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
                             }
-                        }
-                    }
+                        } else null,
+                    )
                 }
 
                 if (listEvents.isEmpty()) {
                     item {
                         CardSurface(
-                            shape = RoundedCornerShape(20.dp),
+                            shape = RoundedCornerShape(3.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(
@@ -514,38 +510,38 @@ private fun HolidayRow(
             .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            "休",
-            fontSize = 17.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = OffDayColor,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.width(30.dp),
-        )
-        Spacer(Modifier.width(10.dp))
+        // 像日历上的「休」字印章
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .border(0.8.dp, OffDayColor.copy(alpha = 0.8f), RoundedCornerShape(2.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                "休",
+                fontSize = 12.sp,
+                color = OffDayColor,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     holiday.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = AppSerif),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    "连休 ${holiday.days} 天",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = OffDayColor.copy(alpha = 0.9f),
-                )
+                Spacer(Modifier.width(9.dp))
+                Kicker("连休 ${holiday.days} 天", color = OffDayColor.copy(alpha = 0.9f))
             }
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 buildString {
                     append(holiday.rangeText)
                     // 放假日是按规则推算的，可能和官方安排差一两天，必须说清楚
                     if (!holiday.official) append("，按规则推算")
                 },
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -574,8 +570,8 @@ private fun MonthEventRow(
     val eventIcon = eventIconOf(card.event.iconKey)
 
     CardSurface(
-        shape = RoundedCornerShape(18.dp),
-        containerColor = Color.White,
+        shape = RoundedCornerShape(3.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         borderColor = AppHairline,
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -589,8 +585,7 @@ private fun MonthEventRow(
             // 日期：纯数字，不加色块
             Text(
                 "$day",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
+                style = AppNumberStyle.copy(fontSize = 25.sp, lineHeight = 30.sp),
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.width(34.dp),
@@ -609,22 +604,21 @@ private fun MonthEventRow(
                         Icon(
                             iconOf(category.icon),
                             contentDescription = null,
-                            tint = catColor,
+                            tint = readableCategoryColor(catColor),
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(Modifier.width(6.dp))
                     }
                     Text(
                         card.event.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = AppSerif),
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     recurrenceText(card.event, day),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -667,10 +661,9 @@ private fun WeekHeader() {
             Text(
                 day,
                 textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (isWeekend) FontWeight.Bold else FontWeight.Medium,
+                style = MaterialTheme.typography.labelSmall,
                 color = if (isWeekend) MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
-                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -727,12 +720,12 @@ private fun MonthGrid(
                             .weight(1f)
                             .aspectRatio(0.72f)
                             .padding(2.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(2.dp))
                             .background(
                                 when {
                                     isToday || isSelected -> Color.Transparent
-                                    offName != null -> OffDayColor.copy(alpha = 0.08f)
-                                    hasEvents -> accentColor.copy(alpha = 0.08f)
+                                    offName != null -> OffDayColor.copy(alpha = 0.06f)
+                                    hasEvents -> accentColor.copy(alpha = 0.06f)
                                     else -> Color.Transparent
                                 }
                             )
@@ -750,7 +743,7 @@ private fun MonthGrid(
                                 Box(
                                     modifier = Modifier
                                         .size(30.dp)
-                                        .clip(CircleShape)
+                                        .clip(RoundedCornerShape(2.dp))
                                         .background(
                                             when {
                                                 isToday -> MaterialTheme.colorScheme.primary
@@ -761,9 +754,9 @@ private fun MonthGrid(
                                         .then(
                                             if (isSelected && !isToday) {
                                                 Modifier.border(
-                                                    1.5.dp,
+                                                    1.dp,
                                                     MaterialTheme.colorScheme.primary,
-                                                    CircleShape,
+                                                    RoundedCornerShape(2.dp),
                                                 )
                                             } else Modifier
                                         ),
@@ -771,8 +764,11 @@ private fun MonthGrid(
                                 ) {
                                     Text(
                                         "$dayNumber",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = if (isToday || isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        style = AppNumberStyle.copy(
+                                            fontSize = 14.sp,
+                                            lineHeight = 17.sp,
+                                            fontWeight = if (isToday || isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                        ),
                                         color = when {
                                             isToday -> MaterialTheme.colorScheme.onPrimary
                                             isSelected -> MaterialTheme.colorScheme.onPrimaryContainer

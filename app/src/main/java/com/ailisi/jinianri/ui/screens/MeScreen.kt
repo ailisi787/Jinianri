@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Celebration
 import androidx.compose.material.icons.filled.Check
@@ -57,12 +56,20 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.ailisi.jinianri.domain.festivalCount
 import com.ailisi.jinianri.ui.MainViewModel
 import com.ailisi.jinianri.ui.components.CardSurface
+import com.ailisi.jinianri.ui.components.ClayMark
 import com.ailisi.jinianri.ui.components.GlassBackdrop
+import com.ailisi.jinianri.ui.components.Kicker
+import com.ailisi.jinianri.ui.components.Rule
+import com.ailisi.jinianri.ui.components.ScreenMasthead
+import com.ailisi.jinianri.ui.components.StatDivider
+import com.ailisi.jinianri.ui.theme.AppNumberStyle
+import com.ailisi.jinianri.ui.theme.AppSerif
 import com.ailisi.jinianri.ui.theme.ThemePalettes
 import com.ailisi.jinianri.ui.theme.paletteOf
 
@@ -107,80 +114,52 @@ fun MeScreen(
                 Spacer(Modifier.height(10.dp))
 
                 // 页面标题
-                Column {
-                    Text(
-                        "我的",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        "偏好设置与数据概览",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                ScreenMasthead(
+                    kicker = "JINIANRI · 我的",
+                    title = "我的",
+                    subtitle = "偏好设置与数据概览",
+                )
 
                 // 1. 数据统计卡片
                 CardSurface(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(3.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            // 品牌标识：一个安静的小图标，不加色块
-                            Icon(
-                                Icons.Filled.AutoAwesome,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(26.dp),
-                            )
+                            // 品牌记号：陶土色星芒
+                            ClayMark(modifier = Modifier.size(26.dp))
                             Spacer(Modifier.width(13.dp))
                             Column {
                                 Text(
                                     "时光纪念日",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.titleLarge,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
                                     "温存流转岁月，记录闪光时刻",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
 
                         Spacer(Modifier.height(18.dp))
-                        HorizontalDivider(
-                            thickness = 0.6.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                        )
+                        Rule()
                         Spacer(Modifier.height(16.dp))
 
                         // 三列数据看板
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             StatItem(count = cards.size.toString(), label = "全部纪念日")
-                            Box(
-                                modifier = Modifier
-                                    .width(0.6.dp)
-                                    .height(36.dp)
-                                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-                                    .align(Alignment.CenterVertically),
-                            )
+                            StatDivider()
                             StatItem(count = upcomingCount.toString(), label = "近期到来")
-                            Box(
-                                modifier = Modifier
-                                    .width(0.6.dp)
-                                    .height(36.dp)
-                                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-                                    .align(Alignment.CenterVertically),
-                            )
+                            StatDivider()
                             StatItem(count = categories.size.toString(), label = "事件分类")
                         }
                     }
@@ -188,15 +167,14 @@ fun MeScreen(
 
                 // 2. 个性化设置分组卡片
                 Column {
-                    Text(
+                    Rule()
+                    Spacer(Modifier.height(12.dp))
+                    Kicker(
                         "功能与偏好",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(start = 6.dp, bottom = 8.dp),
+                        modifier = Modifier.padding(start = 2.dp, bottom = 9.dp),
                     )
                     CardSurface(
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(3.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column {
@@ -207,21 +185,17 @@ fun MeScreen(
                                 subtitle = "${curPalette.name}，${curPalette.source}",
                                 onClick = { showThemePicker = true },
                                 trailing = {
-                                    // 当前主题预览色块
-                                    Box(Modifier.size(24.dp)) {
+                                    // 当前主题预览：两块并排的印刷色标
+                                    Row {
                                         Box(
                                             Modifier
-                                                .size(16.dp)
-                                                .clip(CircleShape)
+                                                .size(width = 13.dp, height = 22.dp)
                                                 .background(curPalette.primary)
-                                                .align(Alignment.TopStart)
                                         )
                                         Box(
                                             Modifier
-                                                .size(16.dp)
-                                                .clip(CircleShape)
+                                                .size(width = 13.dp, height = 22.dp)
                                                 .background(curPalette.tertiary)
-                                                .align(Alignment.BottomEnd)
                                         )
                                     }
                                 },
@@ -280,15 +254,14 @@ fun MeScreen(
 
                 // 3. 关于与隐私分组卡片
                 Column {
-                    Text(
+                    Rule()
+                    Spacer(Modifier.height(12.dp))
+                    Kicker(
                         "关于与安全",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(start = 6.dp, bottom = 8.dp),
+                        modifier = Modifier.padding(start = 2.dp, bottom = 9.dp),
                     )
                     CardSurface(
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(3.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column {
@@ -338,19 +311,15 @@ private fun checkNotificationPermission(context: Context): Boolean =
         ) == PackageManager.PERMISSION_GRANTED
 
 @Composable
-private fun StatItem(count: String, label: String) {    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+private fun StatItem(count: String, label: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             count,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
+            style = AppNumberStyle.copy(fontSize = 30.sp, lineHeight = 34.sp),
             color = MaterialTheme.colorScheme.onSurface,
         )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Spacer(Modifier.height(3.dp))
+        Kicker(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -363,14 +332,14 @@ private fun ThemePickerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(4.dp),
         title = {
             Column {
-                Text("主题配色", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(2.dp))
+                Text("主题配色", style = MaterialTheme.typography.headlineSmall)
+                Spacer(Modifier.height(3.dp))
                 Text(
-                    "精选中式传统色与自然韵味，点击即刻换色",
-                    style = MaterialTheme.typography.bodySmall,
+                    "点击即刻换色，整个应用实时预览",
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -386,12 +355,14 @@ private fun ThemePickerDialog(
                 ThemePalettes.forEach { palette ->
                     val selected = palette.key == currentKey
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                        else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.6f),
-                        border = if (selected) androidx.compose.foundation.BorderStroke(
-                            1.5.dp, MaterialTheme.colorScheme.primary
-                        ) else null,
+                        shape = RoundedCornerShape(2.dp),
+                        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                        else Color.Transparent,
+                        border = androidx.compose.foundation.BorderStroke(
+                            if (selected) 1.dp else 0.8.dp,
+                            if (selected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.outlineVariant,
+                        ),
                         onClick = { onSelect(palette.key) },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -401,39 +372,28 @@ private fun ThemePickerDialog(
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            // 双色圆点药丸
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(palette.primary.copy(alpha = 0.15f)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Row(horizontalArrangement = Arrangement.spacedBy((-4).dp)) {
-                                    Box(
-                                        Modifier
-                                            .size(16.dp)
-                                            .clip(CircleShape)
-                                            .background(palette.primary)
-                                    )
-                                    Box(
-                                        Modifier
-                                            .size(16.dp)
-                                            .clip(CircleShape)
-                                            .background(palette.tertiary)
-                                    )
-                                }
+                            // 双色方块：像印刷色标
+                            Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                                Box(
+                                    Modifier
+                                        .size(width = 18.dp, height = 30.dp)
+                                        .background(palette.primary)
+                                )
+                                Box(
+                                    Modifier
+                                        .size(width = 18.dp, height = 30.dp)
+                                        .background(palette.tertiary)
+                                )
                             }
                             Spacer(Modifier.width(14.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     palette.name,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = AppSerif),
                                 )
                                 Text(
                                     palette.source,
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
@@ -461,9 +421,9 @@ private fun ThemePickerDialog(
         confirmButton = {
             Button(
                 onClick = onDismiss,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(2.dp),
             ) {
-                Text("完成")
+                Text("完成", style = MaterialTheme.typography.labelLarge)
             }
         },
     )
@@ -496,14 +456,13 @@ private fun SettingsRow(
         Column(Modifier.weight(1f)) {
             Text(
                 title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleMedium.copy(fontFamily = AppSerif),
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            Spacer(Modifier.height(1.dp))
+            Spacer(Modifier.height(2.dp))
             Text(
                 subtitle,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
