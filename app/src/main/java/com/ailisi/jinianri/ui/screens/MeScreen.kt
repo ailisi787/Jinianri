@@ -2,7 +2,9 @@ package com.ailisi.jinianri.ui.screens
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,11 +44,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +63,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.ailisi.jinianri.BuildConfig
+import com.ailisi.jinianri.domain.AppUpdate
+import com.ailisi.jinianri.domain.UpdateChecker
 import com.ailisi.jinianri.domain.festivalCount
 import com.ailisi.jinianri.ui.MainViewModel
 import com.ailisi.jinianri.ui.components.CardSurface
@@ -72,6 +79,7 @@ import com.ailisi.jinianri.ui.theme.AppNumberStyle
 import com.ailisi.jinianri.ui.theme.AppSerif
 import com.ailisi.jinianri.ui.theme.ThemePalettes
 import com.ailisi.jinianri.ui.theme.paletteOf
+import kotlinx.coroutines.launch
 
 @Composable
 fun MeScreen(
@@ -97,6 +105,25 @@ fun MeScreen(
 
     val upcomingCount = remember(cards) {
         cards.count { it.daysUntil in 0..30 }
+    }
+
+    var checkingUpdate by remember { mutableStateOf(false) }
+    var updateDialog by remember { mutableStateOf<UpdateDialogState?>(null) }
+    val updateScope = rememberCoroutineScope()
+
+    fun checkForUpdate() {
+        if (checkingUpdate) return
+        checkingUpdate = true
+        updateScope.launch {
+            val latest = UpdateChecker.latest()
+            checkingUpdate = false
+            updateDialog = when {
+                latest == null -> UpdateDialogState.Failed
+                UpdateChecker.isNewer(latest.versionName, BuildConfig.VERSION_NAME) ->
+                    UpdateDialogState.Available(latest)
+                else -> UpdateDialogState.Latest
+            }
+        }
     }
 
     GlassBackdrop { _ ->
@@ -268,7 +295,7 @@ fun MeScreen(
                             SettingsRow(
                                 icon = Icons.Filled.Security,
                                 title = "纯净本地储存",
-                                subtitle = "数据保存在本机，不联网上传；系统备份可在系统设置中关闭",
+                                subtitle = "数据保存在本机，不联网上传；仅检查更新时访问 GitHub 公开接口",
                                 onClick = {},
                                 clickable = false,
                             )
@@ -280,9 +307,19 @@ fun MeScreen(
                             SettingsRow(
                                 icon = Icons.Filled.Info,
                                 title = "关于纪念日",
-                                subtitle = "版本 v${com.ailisi.jinianri.BuildConfig.VERSION_NAME}",
-                                onClick = {},
-                                clickable = false,
+                                subtitle = if (checkingUpdate) {
+                                    "正在检查更新…"
+                                } else {
+                                    "版本 v${BuildConfig.VERSION_NAME}"
+                                },
+                                onClick = { checkForUpdate() },
+                                trailing = {
+                                    Text(
+                                        "检查更新",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                },
                             )
                         }
                     }
@@ -301,6 +338,64 @@ fun MeScreen(
             onDismiss = { showThemePicker = false },
         )
     }
+
+    // 手动检查更新的结果
+    updateDialog?.let { state ->
+        val available = state as? UpdateDialogState.Available
+        AlertDialog(
+            onDismissRequest = { updateDialog = null },
+            shape = RoundedCornerShape(4.dp),
+            title = {
+                Text(
+                    when (state) {
+                        is UpdateDialogState.Available -> "发现新版本 v${state.update.versionName}"
+                        UpdateDialogState.Latest -> "已是最新版本"
+                        UpdateDialogState.Failed -> "检查更新失败"
+                    },
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+            },
+            text = {
+                Text(
+                    when (state) {
+                        is UpdateDialogState.Available ->
+                            "当前版本 v${BuildConfig.VERSION_NAME}。点击下方按钮直接下载新版本 APK。"
+                        UpdateDialogState.Latest ->
+                            "当前版本 v${BuildConfig.VERSION_NAME}，暂时没有更新的版本。"
+                        UpdateDialogState.Failed ->
+                            "网络不可用，或 GitHub 暂时无法访问，请稍后再试。"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (available != null) {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse(available.update.downloadUrl))
+                            )
+                        }
+                    }
+                    updateDialog = null
+                }) {
+                    Text(if (available != null) "直接下载" else "知道了")
+                }
+            },
+            dismissButton = if (available != null) {
+                {
+                    TextButton(onClick = { updateDialog = null }) { Text("以后再说") }
+                }
+            } else null,
+        )
+    }
+}
+
+/** 手动检查更新的三种结果 */
+private sealed interface UpdateDialogState {
+    data class Available(val update: AppUpdate) : UpdateDialogState
+    object Latest : UpdateDialogState
+    object Failed : UpdateDialogState
 }
 
 /** 通知权限是否已授予（API 33 以下默认已授予） */
