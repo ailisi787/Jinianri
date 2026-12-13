@@ -662,10 +662,11 @@ private fun PeriodCalendar(
         Spacer(Modifier.height(10.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            LegendMark("已记录", filled = true)
-            LegendMark("预测", filled = false)
+            LegendMark("已记录", dotColor = PeriodRose, filled = true)
+            LegendMark("预测", dotColor = PeriodRose.copy(alpha = 0.55f), filled = false)
             if (prediction.ovulationDate != null) {
-                LegendMark("排卵 / 易孕", filled = true, soft = true)
+                LegendMark("排卵", dotColor = PeriodRose.copy(alpha = 0.58f), filled = true)
+                LegendMark("易孕", dotColor = PeriodRose.copy(alpha = 0.24f), filled = true)
             }
         }
     }
@@ -683,8 +684,14 @@ private fun PeriodDayCell(
     val markColor = when (type) {
         PeriodDayType.RECORDED, PeriodDayType.ONGOING -> PeriodRose
         PeriodDayType.PREDICTED -> PeriodRose.copy(alpha = 0.55f)
-        PeriodDayType.OVULATION, PeriodDayType.FERTILE -> PeriodRose.copy(alpha = 0.28f)
+        PeriodDayType.OVULATION -> PeriodRose.copy(alpha = 0.58f)
+        PeriodDayType.FERTILE -> PeriodRose.copy(alpha = 0.24f)
         PeriodDayType.NONE -> Color.Transparent
+    }
+    val dotSize = when (type) {
+        PeriodDayType.OVULATION -> 4.5.dp
+        PeriodDayType.FERTILE -> 3.dp
+        else -> 4.dp
     }
     // 颜色只是辅助：给读屏用户一个明确的状态描述
     val stateLabel = when (type) {
@@ -728,37 +735,39 @@ private fun PeriodDayCell(
                 else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
             )
             Spacer(Modifier.height(2.dp))
-            val hasMark = type != PeriodDayType.NONE
             Box(
-                Modifier
-                    .size(4.dp)
-                    .clip(CircleShape)
-                    .then(
-                        when {
-                            !hasMark -> Modifier
-                            type == PeriodDayType.PREDICTED ->
-                                Modifier.border(1.dp, markColor, CircleShape)
-                            else -> Modifier.background(markColor)
-                        }
-                    )
-            )
+                Modifier.size(5.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                val hasMark = type != PeriodDayType.NONE
+                Box(
+                    Modifier
+                        .size(dotSize)
+                        .clip(CircleShape)
+                        .then(
+                            when {
+                                !hasMark -> Modifier
+                                type == PeriodDayType.PREDICTED ->
+                                    Modifier.border(1.dp, markColor, CircleShape)
+                                else -> Modifier.background(markColor)
+                            }
+                        )
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun LegendMark(label: String, filled: Boolean, soft: Boolean = false) {
+private fun LegendMark(label: String, dotColor: Color, filled: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier
                 .size(5.dp)
                 .clip(CircleShape)
                 .then(
-                    when {
-                        filled && soft -> Modifier.background(PeriodRose.copy(alpha = 0.28f))
-                        filled -> Modifier.background(PeriodRose)
-                        else -> Modifier.border(1.dp, PeriodRose.copy(alpha = 0.55f), CircleShape)
-                    }
+                    if (filled) Modifier.background(dotColor)
+                    else Modifier.border(1.dp, dotColor, CircleShape)
                 )
         )
         Spacer(Modifier.width(5.dp))

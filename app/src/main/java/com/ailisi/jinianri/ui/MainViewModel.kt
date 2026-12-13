@@ -127,6 +127,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 today = today,
                 manualCycleDays = event.cycleLengthDays,
                 manualPeriodDays = event.periodLengthDays,
+                showFertility = _showPeriodFertility.value,
             )
             val expected = prediction.expectedStart
             return EventCard(

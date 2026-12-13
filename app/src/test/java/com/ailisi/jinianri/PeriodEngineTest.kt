@@ -34,13 +34,15 @@ class PeriodEngineTest {
     }
 
     @Test
-    fun `单条记录用默认周期推算下次`() {
+    fun `单条记录用默认周期推算下次与排卵日`() {
         val start = LocalDate.of(2026, 9, 1)
         val p = PeriodEngine.predict(listOf(cycle(start)), today)
         assertEquals(start.plusDays(28), p.expectedStart)
         assertEquals(0L, p.lateDays)
         assertFalse(p.cycleFromHistory)
-        assertNull(p.ovulationDate) // 没有历史间隔，不展示排卵
+        assertEquals(LocalDate.of(2026, 9, 15), p.ovulationDate)
+        assertEquals(LocalDate.of(2026, 9, 10), p.fertileStart)
+        assertEquals(LocalDate.of(2026, 9, 15), p.fertileEnd)
     }
 
     // ---------- 周期长度 ----------

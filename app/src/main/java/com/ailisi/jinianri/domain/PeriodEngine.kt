@@ -139,10 +139,9 @@ object PeriodEngine {
         val irregular = intervals.size >= 3 &&
             (intervals.max() - intervals.min()) > IRREGULAR_SPREAD_DAYS
 
-        // 排卵/易孕只在「有历史数据 + 周期在正常范围 + 未推迟」时展示。
-        // 推迟或周期异常时继续画排卵期会误导用户。
+        // 只要有经期记录且周期在正常范围（含首次记录时的默认 28 天）且未推迟，
+        // 即可在日历日期下展示排卵日/易孕期小点；推迟或周期异常时停止提示以免误导。
         val fertilityAllowed = showFertility &&
-            (cycleFromHistory || manualCycleDays > 0) &&
             rawCycle in MIN_CYCLE_DAYS..MAX_CYCLE_DAYS &&
             lateDays == 0L
         val ovulation = if (fertilityAllowed) expectedStart.minusDays(14) else null

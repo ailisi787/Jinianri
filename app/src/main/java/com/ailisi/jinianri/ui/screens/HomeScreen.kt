@@ -11,7 +11,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,9 +71,14 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -88,6 +94,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import com.ailisi.jinianri.data.CategoryEntity
 import com.ailisi.jinianri.domain.DateEngine
 import com.ailisi.jinianri.ui.EventCard
@@ -117,6 +124,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.DayOfWeek
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -155,14 +163,13 @@ fun HomeScreen(
     // 所有卡片统一尺寸、都可长按拖动排序
     val displayCards = cards
 
-    // 拖拽排序所需的网格状态、控制器与"列表内容层" backdrop（拖动时才会录制，避免常态开销）
     val gridState = rememberLazyStaggeredGridState()
     val dragController = rememberCardDragController(gridState)
     val listBackdrop = rememberLayerBackdrop()
-    // 网格内边距不在 layoutInfo.offset 里，两套坐标之间差一个固定偏移，
-    // 拖拽时用它换算；只在拾起瞬间取一次（拖动期间 animateItem 已关闭，偏移不再变化）
-    val gridCoordinates = remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val containerCoordinates = remember { mutableStateOf<LayoutCoordinates?>(null) }
     val itemCoordinates = remember { mutableMapOf<Long, LayoutCoordinates>() }
+    val haptics = LocalHapticFeedback.current
+    val density = LocalDensity.current
 
     // 事件被删除后清掉它的坐标缓存，避免长期攥着已失效的布局节点。
     // key 用 id 集合而不是整个 cards：回前台刷新「今天」会让 cards 产生新实例，
@@ -289,13 +296,63 @@ fun HomeScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
+                            .onGloballyPositioned { containerCoordinates.value = it }
+                            .pointerInput(dragController, haptics, density) {
+                                val swapHysteresisPx = with(density) { 18.dp.toPx() }
+                                val autoScrollThresholdPx = with(density) { 52.dp.toPx() }
+                                val autoScrollMaxPxPerSec = with(density) { 540.dp.toPx() }
+                                dragController.configureMetrics(
+                                    swapHysteresisPx = swapHysteresisPx,
+                                    autoScrollThresholdPx = autoScrollThresholdPx,
+                                    autoScrollMaxPxPerSec = autoScrollMaxPxPerSec,
+                                )
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    val longPress = awaitLongPressOrNull(down) ?: return@awaitEachGesture
+                                    val picked = hitTestVisibleCard(
+                                        containerPos = longPress.position,
+                                        containerCoords = containerCoordinates.value,
+                                        visibleItems = gridState.layoutInfo.visibleItemsInfo,
+                                        itemCoordinates = itemCoordinates,
+                                        workingIds = dragController.workingIds,
+                                    ) ?: return@awaitEachGesture
+
+                                    dragController.start(
+                                        id = picked.id,
+                                        topLeft = picked.topLeft,
+                                        layoutOffset = picked.layoutOffset,
+                                        pointerPos = longPress.position,
+                                        size = picked.size,
+                                    )
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+
+                                    var cancelled = false
+                                    while (true) {
+                                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                                        val change = event.changes.firstOrNull { it.id == down.id }
+                                        if (change == null) {
+                                            cancelled = true
+                                            break
+                                        }
+                                        if (!change.pressed) {
+                                            change.consume()
+                                            break
+                                        }
+                                        if (change.position != change.previousPosition) {
+                                            dragController.onPointerMove(change.position)
+                                        }
+                                        change.consume()
+                                    }
+                                    if (cancelled) dragController.cancel() else dragController.end()
+                                }
+                            }
                     ) {
                         LazyVerticalStaggeredGrid(
                             columns = StaggeredGridCells.Fixed(if (cardMode) 2 else 1),
                             state = gridState,
+                            userScrollEnabled = !dragController.isDragging,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .onGloballyPositioned { gridCoordinates.value = it }
                                 .layerBackdrop(listBackdrop),
                             contentPadding = PaddingValues(
                                 start = 22.dp, end = 22.dp, top = 4.dp, bottom = 130.dp,
@@ -305,65 +362,37 @@ fun HomeScreen(
                         ) {
                             items(orderedCards, key = { it.event.id }) { card ->
                                 val isDragging = dragController.draggingId == card.event.id
-                                val haptics = LocalHapticFeedback.current
                                 val itemModifier = Modifier
-                                    // 拖拽期间关掉位移动画：animateItem 会让两张换位的卡片
-                                    // 互相飞向对方的位置，而 layoutInfo 在动画期间读到的仍是
-                                    // 旧坐标，于是同一个手指位置会来回判定成"在前/在后"，
-                                    // 不仅出现重叠，还会把邻居的相对顺序搅乱。
-                                    // 拖拽只靠悬浮层跟手，布局立即反映真实顺序即可。
                                     .then(
                                         if (dragController.isDragging) Modifier
                                         else Modifier.animateItem()
                                     )
                                     .alpha(if (isDragging) 0f else 1f)
                                     .onGloballyPositioned { itemCoordinates[card.event.id] = it }
-                                    .pointerInput(card.event.id) {
-                                        detectDragGesturesAfterLongPress(
-                                            onDragStart = { local ->
-                                                val info = gridState.layoutInfo.visibleItemsInfo
-                                                    .firstOrNull { it.key == card.event.id }
-                                                if (info != null) {
-                                                    dragController.start(
-                                                        id = card.event.id,
-                                                        layoutOffset = info.offset,
-                                                        actualPosition = actualPositionOf(
-                                                            gridCoordinates.value,
-                                                            itemCoordinates[card.event.id],
-                                                        ),
-                                                        local = local,
-                                                        size = info.size,
-                                                    )
-                                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                }
-                                            },
-                                            onDrag = { change, amount ->
-                                                change.consume()
-                                                dragController.onDrag(amount)
-                                            },
-                                            onDragEnd = { dragController.end() },
-                                            onDragCancel = { dragController.cancel() },
-                                        )
+                                val openCard = {
+                                    if (!dragController.isDragging && !dragController.settling) {
+                                        onOpenEvent(card.event.id)
                                     }
+                                }
                                 if (cardMode) {
                                     EventGridCard(
                                         card = card,
                                         categories = categories,
-                                        onClick = { onOpenEvent(card.event.id) },
+                                        onClick = openCard,
                                         modifier = itemModifier,
                                     )
                                 } else {
                                     EventRow(
                                         card = card,
                                         categories = categories,
-                                        onClick = { onOpenEvent(card.event.id) },
+                                        onClick = openCard,
                                         modifier = itemModifier,
                                     )
                                 }
                             }
                         }
 
-                        // 悬浮的液态玻璃卡片：跟手移动，并实时折射下方卡片与背景
+                        // 悬浮的液态玻璃卡片：外层直接按容器坐标 1:1 跟手移动，避免项换位导致的偏移跳变
                         CardDragOverlay(
                             controller = dragController,
                             cardsById = cardsById,
@@ -551,6 +580,7 @@ private fun EventRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     glassLift: Float = 0f,
+    glassLiftProvider: (() -> Float)? = null,
     glass: Boolean = false,
 ) {
     // 经期条目：同一张卡片，内容换成经期状态
@@ -560,6 +590,7 @@ private fun EventRow(
             onClick = onClick,
             modifier = modifier,
             glassLift = glassLift,
+            glassLiftProvider = glassLiftProvider,
             glass = glass,
         )
         return
@@ -578,6 +609,7 @@ private fun EventRow(
         onClick = onClick,
         enableGlass = glass,
         glassLift = glassLift,
+        glassLiftProvider = glassLiftProvider,
     ) {
         Row(
             modifier = Modifier
@@ -690,6 +722,7 @@ private fun EventGridCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     glassLift: Float = 0f,
+    glassLiftProvider: (() -> Float)? = null,
     glass: Boolean = false,
 ) {
     // 经期条目：同一张卡片，内容换成经期状态
@@ -699,6 +732,7 @@ private fun EventGridCard(
             onClick = onClick,
             modifier = modifier,
             glassLift = glassLift,
+            glassLiftProvider = glassLiftProvider,
             glass = glass,
         )
         return
@@ -717,6 +751,7 @@ private fun EventGridCard(
         modifier = modifier.fillMaxWidth(),
         enableGlass = glass,
         glassLift = glassLift,
+        glassLiftProvider = glassLiftProvider,
     ) {
         Column(
             modifier = Modifier
@@ -903,13 +938,55 @@ fun GlassFab(
     }
 }
 
-/**
- * 卡片在网格坐标系中的实际位置；坐标系未就绪时返回 null，由调用方回退到 layoutInfo。
- *
- * 与 layoutInfo.offset 的差值不是动画残影，而是网格的 contentPadding ——
- * 后者不包含在 layoutInfo.offset 里。两套坐标必须换算到同一个空间，
- * 否则悬浮卡会整体偏移一个内边距，碰撞判定和看到的方框自然对不上。
- */
+private data class PickedCard(
+    val id: Long,
+    val topLeft: Offset,
+    val layoutOffset: IntOffset,
+    val size: IntSize,
+)
+
+private suspend fun AwaitPointerEventScope.awaitLongPressOrNull(
+    down: PointerInputChange,
+): PointerInputChange? {
+    var cancelled = false
+    var latest = down
+    val touchSlop = viewConfiguration.touchSlop
+    val timedOut = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Main)
+            val change = event.changes.firstOrNull { it.id == down.id }
+            if (change == null || !change.pressed || change.isConsumed ||
+                (change.position - down.position).getDistance() > touchSlop
+            ) {
+                cancelled = true
+                return@withTimeoutOrNull Unit
+            }
+            latest = change
+        }
+    }
+    return if (!cancelled && timedOut == null && latest.pressed) latest else null
+}
+
+private fun hitTestVisibleCard(
+    containerPos: Offset,
+    containerCoords: LayoutCoordinates?,
+    visibleItems: List<LazyStaggeredGridItemInfo>,
+    itemCoordinates: Map<Long, LayoutCoordinates>,
+    workingIds: List<Long>,
+): PickedCard? {
+    for (info in visibleItems) {
+        val key = info.key as? Long ?: continue
+        if (key !in workingIds) continue
+        val actual = actualPositionOf(containerCoords, itemCoordinates[key])
+        val topLeft = actual ?: Offset(info.offset.x.toFloat(), info.offset.y.toFloat())
+        val rect = Rect(topLeft, Size(info.size.width.toFloat(), info.size.height.toFloat()))
+        if (containerPos in rect) {
+            return PickedCard(id = key, topLeft = topLeft, layoutOffset = info.offset, size = info.size)
+        }
+    }
+    return null
+}
+
 private fun actualPositionOf(
     gridCoordinates: LayoutCoordinates?,
     itemCoordinates: LayoutCoordinates?,
@@ -926,10 +1003,7 @@ private fun rememberCardDragController(gridState: LazyStaggeredGridState): CardD
 }
 
 /**
- * 首页卡片拖拽排序控制器：长按拾起 → 跟手移动 → 松手回弹到目标格并持久化顺序。
- *
- * 拖动期间维持一份临时顺序（[orderIds]），网格实时按新顺序排布（空槽即落点预览），
- * 被拖动的卡片本体隐藏，由 [CardDragOverlay] 渲染一张悬浮玻璃卡片跟手移动。
+ * 首页卡片拖拽排序控制器：容器级长按拾起 → 1:1 绝对坐标跟手移动 → 迟滞防抖换位 → 平滑落位持久化。
  */
 @Stable
 private class CardDragController(
@@ -948,24 +1022,20 @@ private class CardDragController(
     var draggingSize: IntSize by mutableStateOf(IntSize.Zero)
         private set
 
-    /** 悬浮卡片左上角在网格坐标系中的位置 */
+    /** 悬浮卡片左上角在容器坐标系中的位置 */
     var overlayOffset: Offset by mutableStateOf(Offset.Zero)
         private set
 
-    /** 是否正在回弹吸附动画 */
+    /** 是否正在落位动画 */
     var settling: Boolean by mutableStateOf(false)
         private set
 
-    /**
-     * 落位坐标：松手瞬间同步写入目标槽位，悬浮层当帧就贴到自己的槽位上。
-     * 用普通状态而不是 Animatable —— 后者只能挂起写入，会先闪一帧旧位置。
-     */
-    private var settleTarget: Offset by mutableStateOf(Offset.Zero)
-    val settleOffset: Offset get() = settleTarget
-
+    private var settleStartOffset: Offset = Offset.Zero
+    private var settleTarget: Offset = Offset.Zero
+    private val settleProgress = Animatable(0f)
     private val liftAnimation = Animatable(0f)
 
-    /** 玻璃提升量：1 = 悬空折射态，0 = 静止态；落位后平滑回到 0，避免撤层时突然变色 */
+    /** 玻璃提升量：1 = 悬空折射态，0 = 静止态 */
     val lift: Float get() = liftAnimation.value
 
     /** 拖动排序提交回调（参数为可见卡片的新顺序） */
@@ -974,30 +1044,39 @@ private class CardDragController(
     private var baseIds: List<Long> = emptyList()
     private var grabOffset = Offset.Zero
     private var pointer = Offset.Zero
-
-    /**
-     * layoutInfo 坐标 → 屏幕/悬浮层坐标的固定偏移（网格 contentPadding）。
-     * 在拾起瞬间取一次：拖动期间 animateItem 已关闭，这个偏移不会再变。
-     */
     private var boundsDelta = Offset.Zero
     private var autoScrollJob: Job? = null
+
+    private var swapHysteresisPx = 48f
+    private var autoScrollThresholdPx = 140f
+    private var autoScrollMaxPxPerSec = 1400f
+    private var lastSwapTargetKey: Long? = null
+    private var lastSwapPointer = Offset.Zero
 
     val isDragging: Boolean get() = draggingId != null
 
     /** 当前生效的卡片顺序 */
     val workingIds: List<Long> get() = orderIds ?: baseIds
 
-    /**
-     * 数据库顺序变化时同步。
-     *
-     * 只在两种情况下结束临时顺序：
-     * 1. 拖拽已结束（[draggingId] == null）且数据库顺序与临时顺序一致 —— 本次拖拽已落库
-     * 2. 卡片集合发生变化（增删）—— 临时顺序已不适用
-     *
-     * 拖拽进行中绝不清空 orderIds：写库会让 cards 按新 sortOrder 重排，
-     * 此时 ids 与 orderIds 集合相同、顺序不同，若按顺序比较会误判并丢弃临时顺序，
-     * 导致悬浮卡片找不到落点、列表条目错位甚至视觉丢失。
-     */
+    fun configureMetrics(
+        swapHysteresisPx: Float,
+        autoScrollThresholdPx: Float,
+        autoScrollMaxPxPerSec: Float,
+    ) {
+        this.swapHysteresisPx = swapHysteresisPx
+        this.autoScrollThresholdPx = autoScrollThresholdPx
+        this.autoScrollMaxPxPerSec = autoScrollMaxPxPerSec
+    }
+
+    fun currentOverlayOffset(): Offset {
+        if (!settling) return overlayOffset
+        val t = settleProgress.value.coerceIn(0f, 1f)
+        return Offset(
+            lerp(settleStartOffset.x, settleTarget.x, t),
+            lerp(settleStartOffset.y, settleTarget.y, t),
+        )
+    }
+
     fun updateBase(ids: List<Long>) {
         baseIds = ids
         val current = orderIds ?: return
@@ -1008,18 +1087,11 @@ private class CardDragController(
         }
     }
 
-    /**
-     * 拾起卡片。
-     *
-     * 悬浮层、手指、命中判定统一用「实际屏幕坐标」：`layoutInfo.offset` 不含网格的
-     * contentPadding，直接拿来画悬浮卡会整体偏一个内边距；同理，拿它和手指坐标做
-     * 碰撞也会偏。这里记下两者的固定差值 [boundsDelta]，三处统一换算。
-     */
     fun start(
         id: Long,
+        topLeft: Offset,
         layoutOffset: IntOffset,
-        actualPosition: Offset?,
-        local: Offset,
+        pointerPos: Offset,
         size: IntSize,
     ) {
         if (draggingId != null) return
@@ -1028,39 +1100,28 @@ private class CardDragController(
         orderIds = ids
         draggingId = id
         draggingSize = size
-        grabOffset = local
-        val layoutTopLeft = Offset(layoutOffset.x.toFloat(), layoutOffset.y.toFloat())
-        val topLeft = actualPosition ?: layoutTopLeft
-        boundsDelta = topLeft - layoutTopLeft
-        pointer = topLeft + local
+        boundsDelta = topLeft - Offset(layoutOffset.x.toFloat(), layoutOffset.y.toFloat())
+        grabOffset = pointerPos - topLeft
+        pointer = pointerPos
         overlayOffset = topLeft
         settling = false
+        lastSwapTargetKey = null
+        lastSwapPointer = pointerPos
         startAutoScroll()
         scope.launch {
-            liftAnimation.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 500f))
+            settleProgress.snapTo(0f)
+            liftAnimation.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 560f))
         }
     }
 
-    fun onDrag(delta: Offset) {
-        if (draggingId == null) return
-        if (settling) return
-        pointer += delta
-        overlayOffset = pointer - grabOffset
+    /** 容器级绝对指针位置直接驱动悬浮层，消除换位引发的增量跳变 */
+    fun onPointerMove(containerPos: Offset) {
+        if (draggingId == null || settling) return
+        pointer = containerPos
+        overlayOffset = containerPos - grabOffset
         updateTarget()
     }
 
-    /**
-     * 碰撞判定 —— 用被拖卡片自己的方块，而不是手指那一个点。
-     *
-     * 1. 以卡片中心作为探针：用户判断"会落到哪"看的是这张卡压住了谁，
-     *    手指只是抓着它的某个位置；用手指点会让判定点和看到的方块错开，
-     *    这就是"方框占位和碰撞感觉不对"的直接原因。
-     * 2. 只认中心真正压在某张卡里的情况，**不做"最近卡片"兜底**：
-     *    被拖卡片自己的空槽始终留在布局中，中心多数时候正落在空槽里，
-     *    兜底会把旁边的卡判成目标，于是来回翻跳（拖不到想去的位置，还压着邻居）。
-     * 3. 压住谁就占据谁的槽位：后移时它前移一格，前移时它后移一格，
-     *    松手后卡片正好落在被压住的那一格，落点可预期。
-     */
     private fun updateTarget() {
         val id = draggingId ?: return
         val ids = orderIds ?: return
@@ -1072,20 +1133,27 @@ private class CardDragController(
             val key = info.key as? Long
             key != null && key != id && key in ids &&
                 probe in info.bounds().translate(boundsDelta)
-        } ?: return
+        }
+        if (hit == null) {
+            if ((pointer - lastSwapPointer).getDistance() >= swapHysteresisPx) {
+                lastSwapTargetKey = null
+            }
+            return
+        }
         val hitKey = hit.key as? Long ?: return
+        if (hitKey == lastSwapTargetKey && (pointer - lastSwapPointer).getDistance() < swapHysteresisPx) {
+            return
+        }
         val to = ids.indexOf(hitKey)
         val from = ids.indexOf(id)
         if (to < 0 || from < 0 || to == from) return
         val next = ids.toMutableList()
         next.removeAt(from)
         next.add(to.coerceIn(0, next.size), id)
-        // 重排会改变当前「第一个可见项」的下标。LazyStaggeredGrid 发现首项换了位置后，
-        // 会按 key 把滚动位置贴回这张卡 —— 整屏内容于是跟着滚动（拖到列表顶部附近
-        // 尤其明显，卡片会突然跳到别的槽位）。重排前后把首项下标和偏移原样钉住，
-        // requestScrollToItem 同时会丢弃上次记住的首项 key，网格就不会自作主张滚动。
         val anchorIndex = gridState.firstVisibleItemIndex
         val anchorOffset = gridState.firstVisibleItemScrollOffset
+        lastSwapTargetKey = hitKey
+        lastSwapPointer = pointer
         orderIds = next
         gridState.requestScrollToItem(anchorIndex, anchorOffset)
     }
@@ -1094,41 +1162,35 @@ private class CardDragController(
 
     fun cancel() = settle(commit = false)
 
-    /** 拖到网格上/下边缘时持续自动滚动 */
+    /** 拖到网格上/下边缘时按帧时间平滑连续滚动 */
     private fun startAutoScroll() {
         autoScrollJob?.cancel()
         autoScrollJob = scope.launch {
-            while (isActive && draggingId != null) {
-                withFrameNanos { }
+            var lastFrameNs = 0L
+            while (isActive && draggingId != null && !settling) {
+                val frameNs = withFrameNanos { it }
+                val dt = if (lastFrameNs == 0L) 0.016f
+                else ((frameNs - lastFrameNs) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                lastFrameNs = frameNs
+
                 val viewport = gridState.layoutInfo.viewportSize
                 if (viewport.height <= 0) continue
-                val threshold = 96f
-                val maxSpeed = 16f
-                val dy = when {
-                    pointer.y < threshold -> -(threshold - pointer.y) / threshold * maxSpeed
+                val threshold = autoScrollThresholdPx
+                val ratio = when {
+                    pointer.y < threshold -> -((threshold - pointer.y) / threshold).coerceIn(0f, 1f)
                     pointer.y > viewport.height - threshold ->
-                        (pointer.y - (viewport.height - threshold)) / threshold * maxSpeed
+                        ((pointer.y - (viewport.height - threshold)) / threshold).coerceIn(0f, 1f)
                     else -> 0f
                 }
-                if (dy != 0f) {
-                    gridState.scrollBy(dy)
-                    // 内容在探针底下滚过去了，重新判一次：手指不动也要跟着换位，
-                    // 否则滚了半天松手，卡片落回原处
-                    updateTarget()
+                if (ratio != 0f) {
+                    val eased = if (ratio > 0f) ratio * ratio else -(ratio * ratio)
+                    val scrolled = gridState.scrollBy(eased * autoScrollMaxPxPerSec * dt)
+                    if (scrolled != 0f) updateTarget()
                 }
             }
         }
     }
 
-    /**
-     * 松手落位。
-     *
-     * 关键：悬浮层**直接瞬移到目标槽位**，不做"从手指位置飞过去"的动画。
-     * 之前用回弹弹簧飞向槽位，弹簧路径会横穿中间那些卡片，且阻尼不足时还会
-     * 冲过目标再回来 —— 视觉上就是"松手后和别的卡片重合一下"。
-     * 瞬移之后悬浮层正好盖住自己的槽位，再原地卸掉玻璃提升量即可，
-     * 全程不经过任何邻居。
-     */
     private fun settle(commit: Boolean) {
         val id = draggingId ?: return
         if (settling) return
@@ -1137,30 +1199,25 @@ private class CardDragController(
         autoScrollJob = null
         val ids = orderIds
         val changed = commit && ids != null && ids != baseIds
-        // 落点只取被拖卡片自己的槽位；取不到时留在原处，绝不借用邻居的位置（那就是重合）
         val destination = if (commit) destinationIn(id, ids ?: baseIds) else null
-        // 同步写入：本帧悬浮层就贴到自己的槽位，不再飞越中间的卡片
+        settleStartOffset = overlayOffset
         settleTarget = destination ?: overlayOffset
         scope.launch {
             if (changed) onDrop?.invoke(ids)
-            // 原地卸掉悬空态，槽位始终被悬浮层占着，不会出现空档
-            liftAnimation.animateTo(0f, tween(durationMillis = 110, easing = FastOutSlowInEasing))
+            val glide = launch {
+                settleProgress.animateTo(1f, tween(durationMillis = 135, easing = FastOutSlowInEasing))
+            }
+            val lower = launch {
+                liftAnimation.animateTo(0f, tween(durationMillis = 135, easing = FastOutSlowInEasing))
+            }
+            glide.join()
+            lower.join()
             draggingId = null
             settling = false
             orderIds = if (changed) ids else null
         }
     }
 
-    /**
-     * 被拖卡片应当落到的坐标 —— 只认它自己的槽位。
-     *
-     * 拖拽期间已关掉 animateItem，被拖卡片虽然 alpha=0，但布局立即反映新顺序，
-     * 所以 [LazyStaggeredGridItemInfo.offset] 精确就是目标槽位。
-     *
-     * 槽位不可见（被滚出屏幕）时返回 null，由调用方保持原位，**绝不退化成
-     * "借用邻居卡片的坐标"**：那样悬浮层会正正压在邻居身上，
-     * 就是用户看到的「松手后和别的卡片重合一下」。
-     */
     private fun destinationIn(draggedId: Long, ids: List<Long>): Offset? {
         if (draggedId !in ids) return null
         return gridState.layoutInfo.visibleItemsInfo
@@ -1176,7 +1233,7 @@ private class CardDragController(
     )
 }
 
-/** 拖拽中的悬浮玻璃卡片：跟手浮在内容之上，并实时折射下方卡片与背景 */
+/** 拖拽中的悬浮玻璃卡片：placement 阶段直接读位置、GPU 层缩放，零重排零重绘抖动 */
 @Composable
 private fun CardDragOverlay(
     controller: CardDragController,
@@ -1188,24 +1245,29 @@ private fun CardDragOverlay(
     val draggingId = controller.draggingId ?: return
     val card = cardsById[draggingId] ?: return
     val density = LocalDensity.current
-    val lift = controller.lift
-    val topLeft = if (controller.settling) controller.settleOffset else controller.overlayOffset
     val dragWidth = with(density) { controller.draggingSize.width.toDp() }
     val dragHeight = with(density) { controller.draggingSize.height.toDp() }
 
     CompositionLocalProvider(LocalBackdrop provides backdrop) {
         Box(
             modifier = Modifier
-                .offset { IntOffset(topLeft.x.roundToInt(), topLeft.y.roundToInt()) }
+                .offset {
+                    val p = controller.currentOverlayOffset()
+                    IntOffset(p.x.roundToInt(), p.y.roundToInt())
+                }
+                .graphicsLayer {
+                    val s = lerp(1f, 1.032f, controller.lift)
+                    scaleX = s
+                    scaleY = s
+                }
                 .size(dragWidth, dragHeight)
         ) {
-            // 拖动中的卡片是悬浮件：这里才启用液态玻璃折射
             if (cardMode) {
                 EventGridCard(
                     card = card,
                     categories = categories,
                     onClick = {},
-                    glassLift = lift,
+                    glassLiftProvider = { controller.lift },
                     glass = true,
                 )
             } else {
@@ -1213,7 +1275,7 @@ private fun CardDragOverlay(
                     card = card,
                     categories = categories,
                     onClick = {},
-                    glassLift = lift,
+                    glassLiftProvider = { controller.lift },
                     glass = true,
                 )
             }

@@ -153,19 +153,20 @@ fun CardSurface(
     // 满屏半透明卡片叠在一起，正是「塑料感」的来源。
     enableGlass: Boolean = false,
     glassLift: Float = 0f,
+    glassLiftProvider: (() -> Float)? = null,
     content: @Composable () -> Unit,
 ) {
     val backdrop = LocalBackdrop.current
+    val liftValue: () -> Float = glassLiftProvider ?: { glassLift }
 
     if (backdrop != null && enableGlass) {
-        val lift = glassLift.coerceIn(0f, 1f)
-
         Box(
             modifier = modifier
                 .drawBackdrop(
                     backdrop = backdrop,
                     shape = { shape },
                     effects = {
+                        val lift = liftValue().coerceIn(0f, 1f)
                         vibrancy()
                         blur(lerp(6f, 2f, lift).dp.toPx())
                         lens(
@@ -175,21 +176,25 @@ fun CardSurface(
                         )
                     },
                     highlight = {
+                        val lift = liftValue().coerceIn(0f, 1f)
                         Highlight.Default.copy(alpha = lerp(0.45f, 0.88f, lift))
                     },
                     shadow = {
+                        val lift = liftValue().coerceIn(0f, 1f)
                         Shadow(
                             radius = lerp(16f, 26f, lift).dp,
                             alpha = lerp(0.08f, 0.22f, lift),
                         )
                     },
                     innerShadow = {
+                        val lift = liftValue().coerceIn(0f, 1f)
                         InnerShadow(
                             radius = lerp(4f, 8f, lift).dp,
                             alpha = lerp(0.06f, 0.16f, lift),
                         )
                     },
                     onDrawSurface = {
+                        val lift = liftValue().coerceIn(0f, 1f)
                         drawRect(AppCard.copy(alpha = lerp(0.84f, 0.34f, lift)))
                     }
                 )
@@ -210,7 +215,7 @@ fun CardSurface(
             border = BorderStroke(0.8.dp, borderColor),
             onClick = onClick ?: {},
             enabled = onClick != null,
-            shadowElevation = 7.dp * glassLift.coerceIn(0f, 1f),
+            shadowElevation = 7.dp * liftValue().coerceIn(0f, 1f),
             tonalElevation = 0.dp,
         ) {
             content()

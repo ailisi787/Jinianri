@@ -92,6 +92,7 @@ internal fun PeriodRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     glassLift: Float = 0f,
+    glassLiftProvider: (() -> Float)? = null,
     glass: Boolean = false,
 ) {
     val status = statusOf(card)
@@ -105,6 +106,7 @@ internal fun PeriodRow(
         onClick = onClick,
         enableGlass = glass,
         glassLift = glassLift,
+        glassLiftProvider = glassLiftProvider,
     ) {
         Row(
             modifier = Modifier
@@ -190,6 +192,7 @@ internal fun PeriodGridCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     glassLift: Float = 0f,
+    glassLiftProvider: (() -> Float)? = null,
     glass: Boolean = false,
 ) {
     val status = statusOf(card)
@@ -203,6 +206,7 @@ internal fun PeriodGridCard(
         modifier = modifier.fillMaxWidth(),
         enableGlass = glass,
         glassLift = glassLift,
+        glassLiftProvider = glassLiftProvider,
     ) {
         Column(
             modifier = Modifier
