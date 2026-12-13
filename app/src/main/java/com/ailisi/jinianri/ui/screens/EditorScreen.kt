@@ -35,9 +35,6 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,7 +46,6 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -67,6 +63,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import com.ailisi.jinianri.data.EventEntity
 import com.ailisi.jinianri.domain.DateEngine
 import com.ailisi.jinianri.ui.MainViewModel
@@ -81,6 +78,10 @@ import com.ailisi.jinianri.ui.components.SolarDatePickerDialog
 import com.ailisi.jinianri.ui.components.colorOf
 import com.ailisi.jinianri.ui.components.eventIconOf
 import com.ailisi.jinianri.ui.components.iconOf
+import com.ailisi.jinianri.ui.liquid.GlassButtonMaterial
+import com.ailisi.jinianri.ui.liquid.GlassDialogSurface
+import com.ailisi.jinianri.ui.liquid.GlassPillButton
+import com.ailisi.jinianri.ui.liquid.GlassSwitch
 import com.ailisi.jinianri.ui.theme.AppHairline
 import com.ailisi.jinianri.ui.theme.onColor
 import java.time.LocalDate
@@ -160,7 +161,7 @@ fun EditorScreen(
         }
     }
 
-    GlassBackdrop { _ ->
+    GlassBackdrop { backdrop ->
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
@@ -450,7 +451,7 @@ fun EditorScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                Switch(
+                                GlassSwitch(
                                     checked = repeatYearly,
                                     onCheckedChange = { repeatYearly = it },
                                 )
@@ -625,17 +626,17 @@ fun EditorScreen(
                 // 6. 底部保存 CTA 按钮
                 item {
                     Spacer(Modifier.height(4.dp))
-                    Button(
+                    GlassPillButton(
                         onClick = {
                             if (title.isBlank()) {
                                 titleError = true
-                                return@Button
+                                return@GlassPillButton
                             }
                             val isPeriodKind = kind == EventEntity.KIND_PERIOD
                             // 经期条目的「上次开始日期」不能是未来
                             if (isPeriodKind && eventId <= 0 && solarDate.isAfter(LocalDate.now())) {
                                 periodDateError = true
-                                return@Button
+                                return@GlassPillButton
                             }
                             periodDateError = false
                             val resolvedSolar = when {
@@ -649,7 +650,7 @@ fun EditorScreen(
                             if (resolvedSolar == null) {
                                 // 农历日期在这一年不存在：宁可让用户改，也不要悄悄存成今天
                                 lunarDateError = true
-                                return@Button
+                                return@GlassPillButton
                             }
                             lunarDateError = false
 
@@ -683,14 +684,10 @@ fun EditorScreen(
                                 else -> viewModel.addEvent(entity) { id -> onSaved(id) }
                             }
                         },
-                        shape = RoundedCornerShape(2.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp),
+                        material = GlassButtonMaterial.Tinted,
+                        backdrop = backdrop,
+                        contentPadding = PaddingValues(vertical = 14.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
@@ -780,17 +777,14 @@ fun LunarPickerDialog(
     val months = remember(year) { DateEngine.lunarMonthsOf(year) }
     val maxDay = remember(year, month) { DateEngine.lunarMonthDayCount(year, month) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(3.dp),
-        title = {
-            Text("选择农历日期", style = MaterialTheme.typography.headlineSmall)
-        },
-        text = {
-            Column {
+    Dialog(onDismissRequest = onDismiss) {
+        GlassDialogSurface(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(22.dp)) {
+                Text("选择农历日期", style = MaterialTheme.typography.headlineSmall)
+                Spacer(Modifier.height(14.dp))
                 // 实时选中的大字预览框
                 Surface(
-                    shape = RoundedCornerShape(2.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
                     border = BorderStroke(0.8.dp, AppHairline),
                     modifier = Modifier.fillMaxWidth(),
@@ -803,7 +797,6 @@ fun LunarPickerDialog(
                     )
                 }
                 Spacer(Modifier.height(14.dp))
-                // 年
                 Kicker("年份")
                 Spacer(Modifier.height(4.dp))
                 WheelRow(
@@ -813,7 +806,6 @@ fun LunarPickerDialog(
                     onSelect = { year = it },
                 )
                 Spacer(Modifier.height(8.dp))
-                // 月
                 Kicker("月份")
                 Spacer(Modifier.height(4.dp))
                 WheelRow(
@@ -826,7 +818,6 @@ fun LunarPickerDialog(
                     onSelect = { month = it },
                 )
                 Spacer(Modifier.height(8.dp))
-                // 日
                 Kicker("日期")
                 Spacer(Modifier.height(4.dp))
                 WheelRow(
@@ -835,22 +826,26 @@ fun LunarPickerDialog(
                     display = { d -> "初$d" },
                     onSelect = { day = it },
                 )
+                Spacer(Modifier.height(18.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text("取消", style = MaterialTheme.typography.labelLarge)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    GlassPillButton(
+                        onClick = { onConfirm(year, month, day.coerceAtMost(maxDay)) },
+                        material = GlassButtonMaterial.Tinted,
+                    ) {
+                        Text("确定", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirm(year, month, day.coerceAtMost(maxDay)) },
-                shape = RoundedCornerShape(2.dp),
-            ) {
-                Text("确定", style = MaterialTheme.typography.labelLarge)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("取消", style = MaterialTheme.typography.labelLarge)
-            }
-        },
-    )
+        }
+    }
 }
 
 @Composable
@@ -890,151 +885,157 @@ fun CategoryEditDialog(
     var icon by remember { mutableStateOf(initialIcon) }
     var nameError by remember { mutableStateOf(false) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(3.dp),
-        title = { Text(title, style = MaterialTheme.typography.headlineSmall) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                // 实时预览标签
-                Surface(
-                    shape = RoundedCornerShape(2.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    border = BorderStroke(0.8.dp, colorOf(color).copy(alpha = 0.5f)),
-                    modifier = Modifier.fillMaxWidth(),
+    Dialog(onDismissRequest = onDismiss) {
+        GlassDialogSurface(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(22.dp)) {
+                Text(title, style = MaterialTheme.typography.headlineSmall)
+                Spacer(Modifier.height(14.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    // 实时预览标签
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(0.8.dp, colorOf(color).copy(alpha = 0.5f)),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Icon(
-                            iconOf(icon),
-                            contentDescription = null,
-                            tint = colorOf(color),
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            name.ifBlank { "分类名称预览" },
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(14.dp))
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = {
-                        name = it
-                        nameError = false
-                    },
-                    label = { Text("分类名称") },
-                    placeholder = { Text("例如：工作、恋爱、旅行") },
-                    isError = nameError,
-                    supportingText = if (nameError) {
-                        { Text("请输入分类名称") }
-                    } else null,
-                    singleLine = true,
-                    shape = RoundedCornerShape(2.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                Spacer(Modifier.height(14.dp))
-                Kicker("主题颜色")
-                Spacer(Modifier.height(8.dp))
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    items(CategoryColorOptions.size) { index ->
-                        val c = CategoryColorOptions[index]
-                        val isSelected = c == color
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(colorOf(c))
-                                .border(
-                                    width = if (isSelected) 1.5.dp else 0.8.dp,
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else AppHairline,
-                                    shape = RoundedCornerShape(4.dp),
-                                )
-                                .clickable { color = c },
-                            contentAlignment = Alignment.Center,
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            if (isSelected) {
+                            Icon(
+                                iconOf(icon),
+                                contentDescription = null,
+                                tint = colorOf(color),
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                name.ifBlank { "分类名称预览" },
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = {
+                            name = it
+                            nameError = false
+                        },
+                        label = { Text("分类名称") },
+                        placeholder = { Text("例如：工作、恋爱、旅行") },
+                        isError = nameError,
+                        supportingText = if (nameError) {
+                            { Text("请输入分类名称") }
+                        } else null,
+                        singleLine = true,
+                        shape = RoundedCornerShape(8.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surface,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    Spacer(Modifier.height(14.dp))
+                    Kicker("主题颜色")
+                    Spacer(Modifier.height(8.dp))
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(CategoryColorOptions.size) { index ->
+                            val c = CategoryColorOptions[index]
+                            val isSelected = c == color
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(colorOf(c))
+                                    .border(
+                                        width = if (isSelected) 1.5.dp else 0.8.dp,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else AppHairline,
+                                        shape = RoundedCornerShape(8.dp),
+                                    )
+                                    .clickable { color = c },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (isSelected) {
+                                    Icon(
+                                        Icons.Filled.Check,
+                                        contentDescription = null,
+                                        tint = onColor(colorOf(c)),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+                    Kicker("专属图标")
+                    Spacer(Modifier.height(8.dp))
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(CategoryIconOptions.size) { index ->
+                            val (key, vector) = CategoryIconOptions[index]
+                            val isSelected = key == icon
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                                    .border(
+                                        width = if (isSelected) 1.5.dp else 0.8.dp,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else AppHairline,
+                                        shape = RoundedCornerShape(8.dp),
+                                    )
+                                    .clickable { icon = key },
+                                contentAlignment = Alignment.Center,
+                            ) {
                                 Icon(
-                                    Icons.Filled.Check,
-                                    contentDescription = null,
-                                    tint = onColor(colorOf(c)),
+                                    vector,
+                                    contentDescription = key,
+                                    tint = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
                         }
                     }
                 }
-
-                Spacer(Modifier.height(14.dp))
-                Kicker("专属图标")
-                Spacer(Modifier.height(8.dp))
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Spacer(Modifier.height(18.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    items(CategoryIconOptions.size) { index ->
-                        val (key, vector) = CategoryIconOptions[index]
-                        val isSelected = key == icon
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                                .border(
-                                    width = if (isSelected) 1.5.dp else 0.8.dp,
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else AppHairline,
-                                    shape = RoundedCornerShape(4.dp),
-                                )
-                                .clickable { icon = key },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                vector,
-                                contentDescription = key,
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
+                    TextButton(onClick = onDismiss) {
+                        Text("取消", style = MaterialTheme.typography.labelLarge)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    GlassPillButton(
+                        onClick = {
+                            if (name.isBlank()) {
+                                nameError = true
+                            } else {
+                                onConfirm(name.trim(), color, icon)
+                            }
+                        },
+                        material = GlassButtonMaterial.Tinted,
+                    ) {
+                        Text("保存", style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (name.isBlank()) {
-                        nameError = true
-                    } else {
-                        onConfirm(name.trim(), color, icon)
-                    }
-                },
-                shape = RoundedCornerShape(2.dp),
-            ) {
-                Text("保存", style = MaterialTheme.typography.labelLarge)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("取消", style = MaterialTheme.typography.labelLarge)
-            }
-        },
-    )
+        }
+    }
 }
 
 /** 事件图标选择对话框：按分组展示 Fluent Emoji，可清除选择 */
@@ -1047,72 +1048,75 @@ fun EventIconPickerDialog(
 ) {
     var selectedKey by remember { mutableStateOf(initialKey) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(3.dp),
-        title = {
-            Text("选择 3D 图标", style = MaterialTheme.typography.headlineSmall)
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 440.dp)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                PaperChip(
-                    label = "不使用图标",
-                    selected = selectedKey.isEmpty(),
-                    onClick = { selectedKey = "" },
-                )
-                EventIconGroups.forEach { (groupName, icons) ->
-                    Spacer(Modifier.height(14.dp))
-                    Kicker(groupName)
-                    Spacer(Modifier.height(8.dp))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        icons.forEach { icon ->
-                            val selected = icon.key == selectedKey
-                            Box(
-                                modifier = Modifier
-                                    .size(52.dp)
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                                    .border(
-                                        width = if (selected) 1.5.dp else 0.8.dp,
-                                        color = if (selected) MaterialTheme.colorScheme.primary else AppHairline,
-                                        shape = RoundedCornerShape(4.dp),
+    Dialog(onDismissRequest = onDismiss) {
+        GlassDialogSurface(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(22.dp)) {
+                Text("选择 3D 图标", style = MaterialTheme.typography.headlineSmall)
+                Spacer(Modifier.height(14.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    PaperChip(
+                        label = "不使用图标",
+                        selected = selectedKey.isEmpty(),
+                        onClick = { selectedKey = "" },
+                    )
+                    EventIconGroups.forEach { (groupName, icons) ->
+                        Spacer(Modifier.height(14.dp))
+                        Kicker(groupName)
+                        Spacer(Modifier.height(8.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            icons.forEach { icon ->
+                                val selected = icon.key == selectedKey
+                                Box(
+                                    modifier = Modifier
+                                        .size(52.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                                        .border(
+                                            width = if (selected) 1.5.dp else 0.8.dp,
+                                            color = if (selected) MaterialTheme.colorScheme.primary else AppHairline,
+                                            shape = RoundedCornerShape(8.dp),
+                                        )
+                                        .clickable {
+                                            selectedKey = if (selected) "" else icon.key
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Image(
+                                        painter = painterResource(icon.resId),
+                                        contentDescription = icon.label,
+                                        modifier = Modifier.size(36.dp),
                                     )
-                                    .clickable {
-                                        selectedKey = if (selected) "" else icon.key
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Image(
-                                    painter = painterResource(icon.resId),
-                                    contentDescription = icon.label,
-                                    modifier = Modifier.size(36.dp),
-                                )
+                                }
                             }
                         }
                     }
                 }
+                Spacer(Modifier.height(18.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text("取消", style = MaterialTheme.typography.labelLarge)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    GlassPillButton(
+                        onClick = { onConfirm(selectedKey) },
+                        material = GlassButtonMaterial.Tinted,
+                    ) {
+                        Text("确定", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirm(selectedKey) },
-                shape = RoundedCornerShape(2.dp),
-            ) {
-                Text("确定", style = MaterialTheme.typography.labelLarge)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("取消", style = MaterialTheme.typography.labelLarge)
-            }
-        },
-    )
+        }
+    }
 }

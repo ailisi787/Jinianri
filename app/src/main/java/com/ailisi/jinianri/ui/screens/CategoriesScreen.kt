@@ -22,10 +22,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +51,9 @@ import com.ailisi.jinianri.ui.components.ScreenMasthead
 import com.ailisi.jinianri.ui.components.colorOf
 import com.ailisi.jinianri.ui.components.iconOf
 import com.ailisi.jinianri.ui.components.readableCategoryColor
+import com.ailisi.jinianri.ui.liquid.GlassAlertDialog
+import com.ailisi.jinianri.ui.liquid.GlassButtonMaterial
+import com.ailisi.jinianri.ui.liquid.GlassPillButton
 import com.ailisi.jinianri.ui.theme.AppHairline
 import com.ailisi.jinianri.ui.theme.AppSerif
 
@@ -70,7 +70,7 @@ fun CategoriesScreen(
     var deleting by remember { mutableStateOf<CategoryEntity?>(null) }
     val uncategorized by viewModel.uncategorizedCount.collectAsState()
 
-    GlassBackdrop { _ ->
+    GlassBackdrop { backdrop ->
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
@@ -90,13 +90,11 @@ fun CategoriesScreen(
                 )
             },
             floatingActionButton = {
-                // 紧凑的矩形「按钮式」FAB，而不是圆角胶囊
-                ExtendedFloatingActionButton(
+                GlassPillButton(
                     onClick = { creating = true },
-                    shape = RoundedCornerShape(3.dp),
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 2.dp),
+                    material = GlassButtonMaterial.Tinted,
+                    backdrop = backdrop,
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 13.dp),
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
@@ -263,10 +261,8 @@ fun CategoriesScreen(
     }
 
     deleting?.let { category ->
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { deleting = null },
-            shape = RoundedCornerShape(4.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
             title = {
                 Text(
                     "删除分类",

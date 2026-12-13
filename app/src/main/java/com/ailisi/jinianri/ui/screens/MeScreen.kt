@@ -16,12 +16,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -36,8 +40,6 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Security
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +63,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.ailisi.jinianri.BuildConfig
@@ -75,6 +78,10 @@ import com.ailisi.jinianri.ui.components.Kicker
 import com.ailisi.jinianri.ui.components.Rule
 import com.ailisi.jinianri.ui.components.ScreenMasthead
 import com.ailisi.jinianri.ui.components.StatDivider
+import com.ailisi.jinianri.ui.liquid.GlassAlertDialog
+import com.ailisi.jinianri.ui.liquid.GlassButtonMaterial
+import com.ailisi.jinianri.ui.liquid.GlassDialogSurface
+import com.ailisi.jinianri.ui.liquid.GlassPillButton
 import com.ailisi.jinianri.ui.theme.AppNumberStyle
 import com.ailisi.jinianri.ui.theme.AppSerif
 import com.ailisi.jinianri.ui.theme.ThemePalettes
@@ -127,8 +134,11 @@ fun MeScreen(
     }
 
     GlassBackdrop { _ ->
+        val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         Scaffold(
             containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
         ) { padding ->
             Column(
                 modifier = Modifier
@@ -138,7 +148,7 @@ fun MeScreen(
                     .padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(topInset + 10.dp))
 
                 // 页面标题
                 ScreenMasthead(
@@ -325,7 +335,7 @@ fun MeScreen(
                     }
                 }
 
-                Spacer(Modifier.height(120.dp))
+                Spacer(Modifier.height(bottomInset + 116.dp))
             }
         }
     }
@@ -342,9 +352,8 @@ fun MeScreen(
     // 手动检查更新的结果
     updateDialog?.let { state ->
         val available = state as? UpdateDialogState.Available
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { updateDialog = null },
-            shape = RoundedCornerShape(4.dp),
             title = {
                 Text(
                     when (state) {
@@ -353,6 +362,7 @@ fun MeScreen(
                         UpdateDialogState.Failed -> "检查更新失败"
                     },
                     style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
             },
             text = {
@@ -366,20 +376,27 @@ fun MeScreen(
                             "网络不可用，或 GitHub 暂时无法访问，请稍后再试。"
                     },
                     style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    if (available != null) {
-                        runCatching {
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse(available.update.downloadUrl))
-                            )
+                GlassPillButton(
+                    onClick = {
+                        if (available != null) {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse(available.update.downloadUrl))
+                                )
+                            }
                         }
-                    }
-                    updateDialog = null
-                }) {
-                    Text(if (available != null) "直接下载" else "知道了")
+                        updateDialog = null
+                    },
+                    material = GlassButtonMaterial.Tinted,
+                ) {
+                    Text(
+                        if (available != null) "直接下载" else "知道了",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
                 }
             },
             dismissButton = if (available != null) {
@@ -425,103 +442,108 @@ private fun ThemePickerDialog(
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(4.dp),
-        title = {
-            Column {
-                Text("主题配色", style = MaterialTheme.typography.headlineSmall)
+    Dialog(onDismissRequest = onDismiss) {
+        GlassDialogSurface(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(22.dp)) {
+                Text(
+                    "主题配色",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
                 Spacer(Modifier.height(3.dp))
                 Text(
                     "点击即刻换色，整个应用实时预览",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            }
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 440.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ThemePalettes.forEach { palette ->
-                    val selected = palette.key == currentKey
-                    Surface(
-                        shape = RoundedCornerShape(2.dp),
-                        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-                        else Color.Transparent,
-                        border = androidx.compose.foundation.BorderStroke(
-                            if (selected) 1.dp else 0.8.dp,
-                            if (selected) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.outlineVariant,
-                        ),
-                        onClick = { onSelect(palette.key) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                Spacer(Modifier.height(14.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ThemePalettes.forEach { palette ->
+                        val selected = palette.key == currentKey
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                            else Color.Transparent,
+                            border = androidx.compose.foundation.BorderStroke(
+                                if (selected) 1.dp else 0.8.dp,
+                                if (selected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outlineVariant,
+                            ),
+                            onClick = { onSelect(palette.key) },
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            // 双色方块：像印刷色标
-                            Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
-                                Box(
-                                    Modifier
-                                        .size(width = 18.dp, height = 30.dp)
-                                        .background(palette.primary)
-                                )
-                                Box(
-                                    Modifier
-                                        .size(width = 18.dp, height = 30.dp)
-                                        .background(palette.tertiary)
-                                )
-                            }
-                            Spacer(Modifier.width(14.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    palette.name,
-                                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = AppSerif),
-                                )
-                                Text(
-                                    palette.source,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            if (selected) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primary),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        Icons.Filled.Check,
-                                        contentDescription = "当前配色",
-                                        tint = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.size(16.dp),
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                // 双色方块：像印刷色标
+                                Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                                    Box(
+                                        Modifier
+                                            .size(width = 18.dp, height = 30.dp)
+                                            .background(palette.primary)
                                     )
+                                    Box(
+                                        Modifier
+                                            .size(width = 18.dp, height = 30.dp)
+                                            .background(palette.tertiary)
+                                    )
+                                }
+                                Spacer(Modifier.width(14.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        palette.name,
+                                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = AppSerif),
+                                    )
+                                    Text(
+                                        palette.source,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                if (selected) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(24.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primary),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.Check,
+                                            contentDescription = "当前配色",
+                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
+                Spacer(Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    GlassPillButton(
+                        onClick = onDismiss,
+                        material = GlassButtonMaterial.Tinted,
+                    ) {
+                        Text("完成", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = onDismiss,
-                shape = RoundedCornerShape(2.dp),
-            ) {
-                Text("完成", style = MaterialTheme.typography.labelLarge)
-            }
-        },
-    )
+        }
+    }
 }
 
 @Composable

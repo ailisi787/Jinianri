@@ -102,6 +102,9 @@ import com.ailisi.jinianri.ui.components.colorOf
 import com.ailisi.jinianri.ui.components.eventIconOf
 import com.ailisi.jinianri.ui.components.iconOf
 import com.ailisi.jinianri.ui.components.readableCategoryColor
+import com.ailisi.jinianri.ui.liquid.GlassButtonMaterial
+import com.ailisi.jinianri.ui.liquid.GlassPillButton
+import com.ailisi.jinianri.ui.liquid.LiquidGlassTokens
 import com.ailisi.jinianri.ui.theme.AppHairline
 import com.ailisi.jinianri.ui.theme.AppMuted
 import com.ailisi.jinianri.ui.theme.AppNumberStyle
@@ -180,6 +183,7 @@ fun HomeScreen(
             floatingActionButton = {
                 GlassFab(
                     onClick = onAddEvent,
+                    backdrop = dragBackdrop,
                     modifier = Modifier.padding(bottom = 88.dp, end = 4.dp),
                 )
             },
@@ -271,6 +275,7 @@ fun HomeScreen(
                 } else if (cards.isEmpty()) {
                     EmptyHint(
                         hasQuery = query.isNotEmpty() || selected != null,
+                        backdrop = backdrop,
                         onAdd = onAddEvent,
                     )
                 } else {
@@ -291,10 +296,7 @@ fun HomeScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .onGloballyPositioned { gridCoordinates.value = it }
-                                .then(
-                                    if (dragController.isDragging) Modifier.layerBackdrop(listBackdrop)
-                                    else Modifier
-                                ),
+                                .layerBackdrop(listBackdrop),
                             contentPadding = PaddingValues(
                                 start = 22.dp, end = 22.dp, top = 4.dp, bottom = 130.dp,
                             ),
@@ -828,7 +830,11 @@ fun daysTextOf(card: EventCard): String = when {
 }
 
 @Composable
-private fun EmptyHint(hasQuery: Boolean, onAdd: () -> Unit) {
+private fun EmptyHint(
+    hasQuery: Boolean,
+    backdrop: Backdrop?,
+    onAdd: () -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -853,55 +859,46 @@ private fun EmptyHint(hasQuery: Boolean, onAdd: () -> Unit) {
         )
         if (!hasQuery) {
             Spacer(Modifier.height(26.dp))
-            Surface(
-                shape = RoundedCornerShape(2.dp),
-                color = MaterialTheme.colorScheme.primary,
+            GlassPillButton(
                 onClick = onAdd,
+                material = GlassButtonMaterial.Tinted,
+                backdrop = backdrop,
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 13.dp),
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        Icons.Filled.Add,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(17.dp),
-                    )
-                    Spacer(Modifier.width(9.dp))
-                    Text(
-                        "记下第一件事",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                    )
-                }
+                Icon(
+                    Icons.Filled.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(17.dp),
+                )
+                Spacer(Modifier.width(9.dp))
+                Text(
+                    "记下第一件事",
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
         }
     }
 }
 
-/** 悬浮添加按钮（在 Scaffold FAB slot 中，LocalBackdrop 不可用，故使用标准 FAB） */
+/** 液态玻璃悬浮添加按钮（对应 bilalgursen/liquid-glass GlassButton Tinted + PRESS 弹簧） */
 @Composable
 fun GlassFab(
     onClick: () -> Unit,
+    backdrop: Backdrop? = null,
     modifier: Modifier = Modifier,
 ) {
-    androidx.compose.material3.FloatingActionButton(
+    GlassPillButton(
         onClick = onClick,
-        modifier = modifier.size(54.dp),
-        shape = RoundedCornerShape(3.dp),
-        containerColor = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-        elevation = androidx.compose.material3.FloatingActionButtonDefaults.elevation(
-            defaultElevation = 2.dp,
-            pressedElevation = 6.dp,
-        ),
+        material = GlassButtonMaterial.Tinted,
+        backdrop = backdrop,
+        shape = LiquidGlassTokens.FabShape,
+        contentPadding = PaddingValues(0.dp),
+        modifier = modifier.size(56.dp),
     ) {
         Icon(
             Icons.Filled.Add,
             contentDescription = "添加纪念日",
-            tint = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier.size(25.dp),
         )
     }
 }

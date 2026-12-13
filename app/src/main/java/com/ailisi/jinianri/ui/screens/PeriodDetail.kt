@@ -25,9 +25,6 @@ import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -70,7 +67,11 @@ import com.ailisi.jinianri.ui.components.GlassBackdrop
 import com.ailisi.jinianri.ui.components.Kicker
 import com.ailisi.jinianri.ui.components.Rule
 import com.ailisi.jinianri.ui.components.SolarDatePickerDialog
+import com.ailisi.jinianri.ui.liquid.GlassAlertDialog
+import com.ailisi.jinianri.ui.liquid.GlassButtonMaterial
+import com.ailisi.jinianri.ui.liquid.GlassPillButton
 import com.ailisi.jinianri.ui.theme.AppNumberStyle
+import com.kyant.backdrop.Backdrop
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
@@ -136,7 +137,7 @@ internal fun PeriodDetailScreen(
         }
     }
 
-    GlassBackdrop { _ ->
+    GlassBackdrop { backdrop ->
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
@@ -185,6 +186,7 @@ internal fun PeriodDetailScreen(
                         prediction = prediction,
                         today = today,
                         enabled = !busy,
+                        backdrop = backdrop,
                         onStart = {
                             when {
                                 prediction.ongoing -> pendingCloseStart = today
@@ -238,9 +240,15 @@ internal fun PeriodDetailScreen(
         val mark = PeriodEngine.dayType(day, cycleModels, prediction, today)
         // 已记录 / 正在经期的日子里不能再「从这天开始」
         val canStart = mark != PeriodDayType.RECORDED && mark != PeriodDayType.ONGOING
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { dayAction = null },
-            title = { Text(dayText(day)) },
+            title = {
+                Text(
+                    dayText(day),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            },
             text = {
                 Column {
                     Text(
@@ -253,6 +261,7 @@ internal fun PeriodDetailScreen(
                             PeriodDayType.NONE -> "这一天还没有记录"
                         },
                         style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (canStart && !prediction.ongoing && PeriodRules.isTooClose(day, cycleModels)) {
                         Spacer(Modifier.height(8.dp))
@@ -295,10 +304,22 @@ internal fun PeriodDetailScreen(
     }
 
     pendingCloseStart?.let { start ->
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { pendingCloseStart = null },
-            title = { Text("上一条还没结束") },
-            text = { Text("把上一次经期的结束日设为 ${dayText(start.minusDays(1))}，然后从 ${dayText(start)} 开始新的一次？") },
+            title = {
+                Text(
+                    "上一条还没结束",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            },
+            text = {
+                Text(
+                    "把上一次经期的结束日设为 ${dayText(start.minusDays(1))}，然后从 ${dayText(start)} 开始新的一次？",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     pendingCloseStart = null
@@ -323,10 +344,22 @@ internal fun PeriodDetailScreen(
     }
 
     deletingCycle?.let { cycle ->
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { deletingCycle = null },
-            title = { Text("删除这条记录") },
-            text = { Text("删除 ${dayText(LocalDate.ofEpochDay(cycle.startEpochDay))} 开始的记录？预测会随之重算。") },
+            title = {
+                Text(
+                    "删除这条记录",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            },
+            text = {
+                Text(
+                    "删除 ${dayText(LocalDate.ofEpochDay(cycle.startEpochDay))} 开始的记录？预测会随之重算。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.deletePeriodCycle(cycle)
@@ -342,18 +375,36 @@ internal fun PeriodDetailScreen(
     }
 
     message?.let { text ->
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { message = null },
             confirmButton = { TextButton(onClick = { message = null }) { Text("知道了") } },
-            text = { Text(text) },
+            text = {
+                Text(
+                    text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
         )
     }
 
     if (showDelete) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showDelete = false },
-            title = { Text("删除经期条目") },
-            text = { Text("确定要删除「${event.title}」吗？它的所有经期记录也会一起删除，且无法撤销。") },
+            title = {
+                Text(
+                    "删除经期条目",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            },
+            text = {
+                Text(
+                    "确定要删除「${event.title}」吗？它的所有经期记录也会一起删除，且无法撤销。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.deleteEvent(event)
@@ -389,6 +440,7 @@ private fun PeriodHero(
     prediction: PeriodPrediction,
     today: LocalDate,
     enabled: Boolean,
+    backdrop: Backdrop?,
     onStart: () -> Unit,
     onEnd: () -> Unit,
 ) {
@@ -480,16 +532,12 @@ private fun PeriodHero(
 
         Spacer(Modifier.height(16.dp))
 
-        Button(
+        GlassPillButton(
             onClick = if (hasOpen) onEnd else onStart,
             enabled = enabled,
-            shape = RoundedCornerShape(2.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ),
-            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
-            modifier = Modifier.height(46.dp),
+            material = GlassButtonMaterial.Tinted,
+            backdrop = backdrop,
+            contentPadding = PaddingValues(horizontal = 26.dp, vertical = 12.dp),
         ) {
             Text(
                 if (hasOpen) "记录结束" else "经期来了",
@@ -827,9 +875,15 @@ private fun EditCycleDialog(
     var end by remember { mutableStateOf(cycle.endEpochDay?.let { LocalDate.ofEpochDay(it) }) }
     var picking by remember { mutableStateOf<Int?>(null) }
 
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("修改记录") },
+        title = {
+            Text(
+                "修改记录",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        },
         text = {
             Column {
                 Row(
@@ -858,7 +912,12 @@ private fun EditCycleDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(start, end) }) { Text("保存") }
+            GlassPillButton(
+                onClick = { onConfirm(start, end) },
+                material = GlassButtonMaterial.Tinted,
+            ) {
+                Text("保存", style = MaterialTheme.typography.labelLarge)
+            }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("取消") }

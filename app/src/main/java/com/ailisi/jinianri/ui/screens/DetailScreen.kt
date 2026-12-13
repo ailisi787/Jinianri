@@ -1,12 +1,12 @@
 package com.ailisi.jinianri.ui.screens
 
 import android.content.Intent
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -25,14 +24,10 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -63,7 +58,9 @@ import com.ailisi.jinianri.ui.components.Rule
 import com.ailisi.jinianri.ui.components.colorOf
 import com.ailisi.jinianri.ui.components.eventIconOf
 import com.ailisi.jinianri.ui.components.readableCategoryColor
-import com.ailisi.jinianri.ui.theme.AppHairline
+import com.ailisi.jinianri.ui.liquid.GlassAlertDialog
+import com.ailisi.jinianri.ui.liquid.GlassButtonMaterial
+import com.ailisi.jinianri.ui.liquid.GlassPillButton
 import com.ailisi.jinianri.ui.theme.AppNumberStyle
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -309,28 +306,24 @@ fun DetailScreen(
 
                 Spacer(Modifier.height(28.dp))
 
-                // 操作：一个主按钮 + 一个安静的次按钮
+                // 操作：一个着色玻璃主按钮 + 一个清透玻璃次按钮
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Button(
+                    GlassPillButton(
                         onClick = { onEdit(e.id) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                        shape = RoundedCornerShape(2.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                        ),
+                        material = GlassButtonMaterial.Tinted,
+                        backdrop = backdrop,
+                        contentPadding = PaddingValues(vertical = 13.dp),
+                        modifier = Modifier.weight(1f),
                     ) {
                         Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(7.dp))
                         Text("编辑", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                     }
 
-                    OutlinedButton(
+                    GlassPillButton(
                         onClick = {
                             val share = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
@@ -341,14 +334,10 @@ fun DetailScreen(
                             }
                             context.startActivity(Intent.createChooser(share, "分享纪念日"))
                         },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                        shape = RoundedCornerShape(2.dp),
-                        border = BorderStroke(0.8.dp, AppHairline),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                        ),
+                        material = GlassButtonMaterial.Clear,
+                        backdrop = backdrop,
+                        contentPadding = PaddingValues(vertical = 13.dp),
+                        modifier = Modifier.weight(1f),
                     ) {
                         Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(7.dp))
@@ -362,10 +351,22 @@ fun DetailScreen(
     }
 
     if (showDelete) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showDelete = false },
-            title = { Text("删除纪念日") },
-            text = { Text("确定要删除「${e.title}」吗？此操作无法撤销。") },
+            title = {
+                Text(
+                    "删除纪念日",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            },
+            text = {
+                Text(
+                    "确定要删除「${e.title}」吗？此操作无法撤销。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.deleteEvent(e)

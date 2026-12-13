@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -28,6 +29,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -40,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.fastRoundToInt
 import androidx.compose.ui.util.lerp
+import com.ailisi.jinianri.ui.theme.AppPaper
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
@@ -69,10 +72,11 @@ fun LiquidBottomTabs(
 ) {
     val isLightTheme = !isSystemInDarkTheme()
     val containerColor =
-        if (isLightTheme) Color(0xFFFAFAFA).copy(0.4f)
-        else Color(0xFF121212).copy(0.4f)
+        if (isLightTheme) AppPaper.copy(0.72f)
+        else Color(0xFF1D1B18).copy(0.58f)
 
     val tabsBackdrop = rememberLayerBackdrop()
+    val dropletBackdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop)
 
     BoxWithConstraints(
         modifier,
@@ -98,7 +102,7 @@ fun LiquidBottomTabs(
         // 不能用 selectedTabIndex 做 remember 的 key：它是 () -> Int 的函数对象，
         // 父级每次重组都会传进来一个新实例，key 变化会让 remember 重新初始化，
         // 于是 currentIndex 被重置、液滴归位动画重播 —— 回到前台时看到的就是这一下闪。
-        // 真正的同步交给下面的 LaunchedEffect(selectedTabIndex) 里的 snapshotFlow。
+        // 真正的同步交给下面的 LaunchedEffect 中的 snapshotFlow。
         var currentIndex by remember { mutableIntStateOf(selectedTabIndex()) }
         val dampedDragAnimation = remember(animationScope) {
             DampedDragAnimation(
@@ -107,7 +111,7 @@ fun LiquidBottomTabs(
                 valueRange = 0f..(tabsCount - 1).toFloat(),
                 visibilityThreshold = 0.001f,
                 initialScale = 1f,
-                pressedScale = 78f / 56f,
+                pressedScale = 1.03f,
                 onDragStarted = {},
                 onDragStopped = {
                     val targetIndex = targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
@@ -165,12 +169,18 @@ fun LiquidBottomTabs(
                     shape = { Capsule() },
                     effects = {
                         vibrancy()
-                        blur(8f.dp.toPx())
-                        lens(24f.dp.toPx(), 24f.dp.toPx())
+                        blur(14f.dp.toPx())
+                        lens(28f.dp.toPx(), 28f.dp.toPx())
+                    },
+                    highlight = {
+                        Highlight.Default.copy(alpha = if (isLightTheme) 0.48f else 0.36f)
+                    },
+                    shadow = {
+                        Shadow(radius = 20.dp, alpha = if (isLightTheme) 0.10f else 0.24f)
                     },
                     layerBlock = {
                         val progress = dampedDragAnimation.pressProgress
-                        val scale = lerp(1f, 1f + 16f.dp.toPx() / size.width, progress)
+                        val scale = lerp(1f, 1f + 12f.dp.toPx() / size.width, progress)
                         scaleX = scale
                         scaleY = scale
                     },
@@ -184,42 +194,33 @@ fun LiquidBottomTabs(
             content = content
         )
 
-        CompositionLocalProvider(
-            LocalLiquidBottomTabScale provides {
-                lerp(1f, 1.2f, dampedDragAnimation.pressProgress)
-            }
+        // 双层录制（对应 bilalgursen/liquid-glass GlassLens 前/后层着色）：
+        // 隐藏的强调色版本只进 tabsBackdrop（与底栏完全对齐 64dp），由悬浮液滴采样并裁剪到胶囊内，避免重影；
+        // 先垫一层纸白半透底 veil（不吃 accent tint），让液滴掠过正文文字时不与选中图标/标题重叠串行。
+        Box(
+            Modifier
+                .clearAndSetSemantics {}
+                .alpha(0f)
+                .layerBackdrop(tabsBackdrop)
+                .graphicsLayer {
+                    translationX = panelOffset
+                }
+                .drawBehind {
+                    drawRect(
+                        if (isLightTheme) AppPaper.copy(0.82f)
+                        else Color(0xFF1D1B18).copy(0.76f)
+                    )
+                }
+                .height(64f.dp)
+                .fillMaxWidth()
         ) {
             Row(
                 Modifier
-                    .clearAndSetSemantics {}
-                    .alpha(0f)
-                    .layerBackdrop(tabsBackdrop)
                     .graphicsLayer {
-                        translationX = panelOffset
+                        colorFilter = ColorFilter.tint(accentColor)
                     }
-                    .drawBackdrop(
-                        backdrop = backdrop,
-                        shape = { Capsule() },
-                        effects = {
-                            val progress = dampedDragAnimation.pressProgress
-                            vibrancy()
-                            blur(8f.dp.toPx())
-                            lens(
-                                24f.dp.toPx() * progress,
-                                24f.dp.toPx() * progress
-                            )
-                        },
-                        highlight = {
-                            val progress = dampedDragAnimation.pressProgress
-                            Highlight.Default.copy(alpha = progress)
-                        },
-                        onDrawSurface = { drawRect(containerColor) }
-                    )
-                    .then(interactiveHighlight.modifier)
-                    .height(56f.dp)
-                    .fillMaxWidth()
-                    .padding(horizontal = 4f.dp)
-                    .graphicsLayer(colorFilter = ColorFilter.tint(accentColor)),
+                    .fillMaxSize()
+                    .padding(4f.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 content = content
             )
@@ -236,34 +237,40 @@ fun LiquidBottomTabs(
                 .then(interactiveHighlight.gestureModifier)
                 .then(dampedDragAnimation.modifier)
                 .drawBackdrop(
-                    backdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop),
+                    backdrop = dropletBackdrop,
                     shape = { Capsule() },
                     effects = {
                         val progress = dampedDragAnimation.pressProgress
+                        // 静止时柔和低折射无色散（对应 physics.ts restRefraction），移动/按压时开启强折射与色散
+                        blur(0.2f.dp.toPx())
                         lens(
-                            10f.dp.toPx() * progress,
-                            14f.dp.toPx() * progress,
-                            chromaticAberration = true
+                            lerp(4f, 20f, progress).dp.toPx(),
+                            lerp(5f, 24f, progress).dp.toPx(),
+                            chromaticAberration = progress > 0.05f
                         )
                     },
                     highlight = {
                         val progress = dampedDragAnimation.pressProgress
-                        Highlight.Default.copy(alpha = progress)
+                        Highlight.Default.copy(alpha = lerp(0.46f, 0.92f, progress))
                     },
                     shadow = {
                         val progress = dampedDragAnimation.pressProgress
-                        Shadow(alpha = progress)
+                        Shadow(
+                            radius = lerp(10f, 18f, progress).dp,
+                            alpha = lerp(0.08f, 0.16f, progress),
+                        )
                     },
                     innerShadow = {
                         val progress = dampedDragAnimation.pressProgress
                         InnerShadow(
-                            radius = 8f.dp * progress,
-                            alpha = progress
+                            radius = 6f.dp,
+                            alpha = lerp(0.05f, 0.12f, progress)
                         )
                     },
                     layerBlock = {
-                        scaleX = dampedDragAnimation.scaleX
-                        scaleY = dampedDragAnimation.scaleY
+                        val progress = dampedDragAnimation.pressProgress
+                        scaleX = lerp(1f, 1.06f, progress)
+                        scaleY = lerp(1f, 1.14f, progress)
                         val velocity = dampedDragAnimation.velocity / 10f
                         scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
                         scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
@@ -271,11 +278,9 @@ fun LiquidBottomTabs(
                     onDrawSurface = {
                         val progress = dampedDragAnimation.pressProgress
                         drawRect(
-                            if (isLightTheme) Color.Black.copy(0.1f)
-                            else Color.White.copy(0.1f),
-                            alpha = 1f - progress
+                            if (isLightTheme) AppPaper.copy(alpha = lerp(0.09f, 0.03f, progress))
+                            else Color(0xFF282828).copy(alpha = lerp(0.12f, 0.05f, progress))
                         )
-                        drawRect(Color.Black.copy(alpha = 0.03f * progress))
                     }
                 )
                 .height(56f.dp)

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
@@ -20,7 +21,6 @@ import androidx.compose.material.icons.filled.KeyboardDoubleArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,6 +36,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.ailisi.jinianri.ui.liquid.GlassButtonMaterial
+import com.ailisi.jinianri.ui.liquid.GlassDialogSurface
+import com.ailisi.jinianri.ui.liquid.GlassPillButton
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -54,12 +57,8 @@ fun SolarDatePickerDialog(
     val today = remember { LocalDate.now() }
 
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(3.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            tonalElevation = 2.dp,
-        ) {
-            Column(Modifier.padding(20.dp)) {
+        GlassDialogSurface(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(22.dp)) {
                 Text(
                     "选择日期",
                     style = MaterialTheme.typography.headlineSmall,
@@ -191,7 +190,13 @@ fun SolarDatePickerDialog(
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(onClick = onDismiss) { Text("取消") }
-                    TextButton(onClick = { onConfirm(selectedDate) }) { Text("确定") }
+                    Spacer(Modifier.width(4.dp))
+                    GlassPillButton(
+                        onClick = { onConfirm(selectedDate) },
+                        material = GlassButtonMaterial.Tinted,
+                    ) {
+                        Text("确定", style = MaterialTheme.typography.labelLarge)
+                    }
                 }
             }
         }

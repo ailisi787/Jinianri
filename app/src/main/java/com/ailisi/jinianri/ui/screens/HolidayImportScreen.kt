@@ -3,25 +3,26 @@ package com.ailisi.jinianri.ui.screens
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -55,7 +55,13 @@ import com.ailisi.jinianri.ui.components.Kicker
 import com.ailisi.jinianri.ui.components.Rule
 import com.ailisi.jinianri.ui.components.ScreenMasthead
 import com.ailisi.jinianri.ui.components.eventIconOf
+import com.ailisi.jinianri.ui.liquid.GlassButtonMaterial
+import com.ailisi.jinianri.ui.liquid.GlassPillButton
+import com.ailisi.jinianri.ui.theme.AppMuted
 import com.ailisi.jinianri.ui.theme.AppSerif
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import java.time.LocalDate
 
 /**
@@ -87,9 +93,13 @@ fun HolidayImportScreen(
     val chosen = FestivalGroups.flatMap { it.festivals }
         .filter { it.name !in importedNames && selected[it.name] == true }
 
-    GlassBackdrop { _ ->
+    GlassBackdrop { backdrop ->
+        val listBackdrop = rememberLayerBackdrop()
+        val actionBackdrop = rememberCombinedBackdrop(backdrop, listBackdrop)
+        val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         Scaffold(
             containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
                 TopAppBar(
                     // 页名放进内容区的页眉里，顶栏只保留返回
@@ -102,53 +112,19 @@ fun HolidayImportScreen(
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                 )
             },
-            bottomBar = {
-                Surface(
-                    color = Color.Transparent,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column {
-                        Rule(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.9f))
-                        Button(
-                            onClick = {
-                                viewModel.importFestivals(chosen) { count ->
-                                    Toast.makeText(
-                                        context,
-                                        if (count > 0) "已导入 $count 个节日" else "没有可导入的节日",
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
-                                    onBack()
-                                }
-                            },
-                            enabled = chosen.isNotEmpty(),
-                            shape = RoundedCornerShape(2.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .navigationBarsPadding()
-                                .padding(horizontal = 22.dp, vertical = 12.dp)
-                                .height(50.dp),
-                        ) {
-                            Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                if (chosen.isEmpty()) "请选择要导入的节日" else "导入选中的 ${chosen.size} 个节日",
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                        }
-                    }
-                }
-            },
         ) { padding ->
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 4.dp, bottom = 24.dp),
-            ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .layerBackdrop(listBackdrop),
+                    contentPadding = PaddingValues(
+                        start = 22.dp,
+                        end = 22.dp,
+                        top = padding.calculateTopPadding() + 4.dp,
+                        bottom = bottomInset + 92.dp,
+                    ),
+                ) {
                 item {
                     ScreenMasthead(
                         kicker = "日历 · 节日",
@@ -190,6 +166,38 @@ fun HolidayImportScreen(
                             Rule(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.9f))
                         }
                     }
+                }
+            }
+
+                val hasChosen = chosen.isNotEmpty()
+                GlassPillButton(
+                    onClick = {
+                        viewModel.importFestivals(chosen) { count ->
+                            Toast.makeText(
+                                context,
+                                if (count > 0) "已导入 $count 个节日" else "没有可导入的节日",
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                            onBack()
+                        }
+                    },
+                    enabled = hasChosen,
+                    material = if (hasChosen) GlassButtonMaterial.Tinted else GlassButtonMaterial.Clear,
+                    backdrop = actionBackdrop,
+                    contentColor = if (hasChosen) MaterialTheme.colorScheme.onPrimary else AppMuted,
+                    contentPadding = PaddingValues(vertical = 14.dp),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 22.dp, vertical = 14.dp),
+                ) {
+                    Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (!hasChosen) "请选择要导入的节日" else "导入选中的 ${chosen.size} 个节日",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
                 }
             }
         }

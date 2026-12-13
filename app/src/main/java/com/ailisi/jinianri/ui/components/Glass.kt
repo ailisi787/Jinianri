@@ -6,20 +6,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
+import com.ailisi.jinianri.ui.liquid.editorialGlassAura
 import com.ailisi.jinianri.ui.theme.AppCard
 import com.ailisi.jinianri.ui.theme.AppHairline
-import com.ailisi.jinianri.ui.theme.AppPaper
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -46,13 +47,15 @@ fun GlassBackdrop(
     content: @Composable BoxScope.(Backdrop) -> Unit,
 ) {
     val backdrop = rememberLayerBackdrop()
+    val primary = MaterialTheme.colorScheme.primary
+    val tertiary = MaterialTheme.colorScheme.tertiary
 
     Box(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .layerBackdrop(backdrop)
-                .drawBehind { drawRect(AppPaper) }
+                .editorialGlassAura(primaryColor = primary, tertiaryColor = tertiary)
         )
 
         // 上层内容：通过 CompositionLocal 注入 backdrop
@@ -156,13 +159,6 @@ fun CardSurface(
 
     if (backdrop != null && enableGlass) {
         val lift = glassLift.coerceIn(0f, 1f)
-        // 当 containerColor 为纯白时，为了呈现通透折射感，调整透明度让光斑折射穿透；
-        // 拖拽悬浮时容器更通透，光线几乎直接穿过玻璃
-        val glassSurfaceColor = if (containerColor == Color.White) {
-            Color(0xFFFAFAFA).copy(alpha = 0.58f - 0.50f * lift)
-        } else {
-            containerColor.copy(alpha = (containerColor.alpha * (0.85f - 0.70f * lift)).coerceIn(0.05f, 0.9f))
-        }
 
         Box(
             modifier = modifier
@@ -171,27 +167,30 @@ fun CardSurface(
                     shape = { shape },
                     effects = {
                         vibrancy()
-                        blur((8f + 2f * lift).dp.toPx())
+                        blur(lerp(6f, 2f, lift).dp.toPx())
                         lens(
-                            (20f + 30f * lift).dp.toPx(),
-                            (18f + 26f * lift).dp.toPx(),
-                            chromaticAberration = true
+                            lerp(16f, 26f, lift).dp.toPx(),
+                            lerp(16f, 28f, lift).dp.toPx(),
+                            chromaticAberration = lift > 0.08f
                         )
                     },
                     highlight = {
-                        Highlight.Default.copy(alpha = 0.85f + 0.15f * lift)
+                        Highlight.Default.copy(alpha = lerp(0.45f, 0.88f, lift))
                     },
                     shadow = {
-                        Shadow(alpha = 0.08f + 0.24f * lift)
+                        Shadow(
+                            radius = lerp(16f, 26f, lift).dp,
+                            alpha = lerp(0.08f, 0.22f, lift),
+                        )
                     },
                     innerShadow = {
                         InnerShadow(
-                            radius = (5f + 9f * lift).dp,
-                            alpha = 0.20f + 0.30f * lift
+                            radius = lerp(4f, 8f, lift).dp,
+                            alpha = lerp(0.06f, 0.16f, lift),
                         )
                     },
                     onDrawSurface = {
-                        drawRect(glassSurfaceColor)
+                        drawRect(AppCard.copy(alpha = lerp(0.84f, 0.34f, lift)))
                     }
                 )
                 .clip(shape)
