@@ -315,13 +315,15 @@ fun HomeScreen(
                             .onGloballyPositioned { containerCoordinates.value = it }
                             .pointerInput(dragController, gridState, haptics, density, bottomInset) {
                                 val swapHysteresisPx = with(density) { 18.dp.toPx() }
-                                val autoScrollTopPx = with(density) { 52.dp.toPx() }
-                                val autoScrollBottomPx = with(density) { (110.dp + bottomInset).toPx() }
-                                val autoScrollMaxPxPerSec = with(density) { 540.dp.toPx() }
+                                val autoScrollTopPx = with(density) { 64.dp.toPx() }
+                                val autoScrollBottomPx = with(density) { (164.dp + bottomInset).toPx() }
+                                val autoScrollBottomFullPx = with(density) { (86.dp + bottomInset).toPx() }
+                                val autoScrollMaxPxPerSec = with(density) { 760.dp.toPx() }
                                 dragController.configureMetrics(
                                     swapHysteresisPx = swapHysteresisPx,
                                     autoScrollTopThresholdPx = autoScrollTopPx,
                                     autoScrollBottomThresholdPx = autoScrollBottomPx,
+                                    autoScrollBottomFullZonePx = autoScrollBottomFullPx,
                                     autoScrollMaxPxPerSec = autoScrollMaxPxPerSec,
                                 )
                                 awaitEachGesture {
@@ -1090,6 +1092,7 @@ private class CardDragController(
 
     private var settleStartOffset: Offset = Offset.Zero
     private var settleTarget: Offset = Offset.Zero
+    private var settleCommit: Boolean = false
     private val settleProgress = Animatable(0f)
     private val liftAnimation = Animatable(0f)
 
@@ -1109,10 +1112,14 @@ private class CardDragController(
 
     private var swapHysteresisPx = 48f
     private var autoScrollTopThresholdPx = 140f
-    private var autoScrollBottomThresholdPx = 280f
-    private var autoScrollMaxPxPerSec = 1400f
+    private var autoScrollBottomThresholdPx = 420f
+    private var autoScrollBottomFullZonePx = 240f
+    private var autoScrollMaxPxPerSec = 1800f
     private var lastSwapTargetKey: Long? = null
     private var lastSwapPointer = Offset.Zero
+    private var lastSwapDirection = 0
+    private var scrollDeltaSinceSwap = 0f
+    private var currentAutoScrollDir = 0
 
     val isDragging: Boolean get() = draggingId != null
 
@@ -1123,20 +1130,28 @@ private class CardDragController(
         swapHysteresisPx: Float,
         autoScrollTopThresholdPx: Float,
         autoScrollBottomThresholdPx: Float,
+        autoScrollBottomFullZonePx: Float,
         autoScrollMaxPxPerSec: Float,
     ) {
         this.swapHysteresisPx = swapHysteresisPx
         this.autoScrollTopThresholdPx = autoScrollTopThresholdPx
         this.autoScrollBottomThresholdPx = autoScrollBottomThresholdPx
+        this.autoScrollBottomFullZonePx = autoScrollBottomFullZonePx
         this.autoScrollMaxPxPerSec = autoScrollMaxPxPerSec
     }
 
     fun currentOverlayOffset(): Offset {
         if (!settling) return overlayOffset
+        val id = draggingId
+        val target = if (settleCommit && id != null) {
+            destinationIn(id, orderIds ?: baseIds) ?: settleTarget
+        } else {
+            settleTarget
+        }
         val t = settleProgress.value.coerceIn(0f, 1f)
         return Offset(
-            lerp(settleStartOffset.x, settleTarget.x, t),
-            lerp(settleStartOffset.y, settleTarget.y, t),
+            lerp(settleStartOffset.x, target.x, t),
+            lerp(settleStartOffset.y, target.y, t),
         )
     }
 
@@ -1168,8 +1183,12 @@ private class CardDragController(
         pointer = pointerPos
         overlayOffset = topLeft
         settling = false
+        settleCommit = false
         lastSwapTargetKey = null
         lastSwapPointer = pointerPos
+        lastSwapDirection = 0
+        scrollDeltaSinceSwap = 0f
+        currentAutoScrollDir = 0
         startAutoScroll()
         scope.launch {
             settleProgress.snapTo(0f)
@@ -1182,43 +1201,103 @@ private class CardDragController(
         if (draggingId == null || settling) return
         pointer = containerPos
         overlayOffset = containerPos - grabOffset
-        updateTarget()
+        updateTarget(autoScrollDir = currentAutoScrollDir)
     }
 
-    private fun updateTarget() {
+    private fun updateTarget(autoScrollDir: Int = 0) {
         val id = draggingId ?: return
         val ids = orderIds ?: return
+        val visible = gridState.layoutInfo.visibleItemsInfo
+        if (visible.isEmpty()) return
+
+        // 等上一轮换位真正完成 Compose 布局后再做下一次碰撞判定，避免读到旧槽位坐标来回互换
+        val layoutSynced = visible.all { info ->
+            val key = info.key as? Long ?: return@all false
+            ids.getOrNull(info.index) == key
+        }
+        if (!layoutSynced) return
+
+        val from = ids.indexOf(id)
+        if (from < 0) return
+
         val probe = overlayOffset + Offset(
             draggingSize.width / 2f,
             draggingSize.height / 2f,
         )
-        val hit = gridState.layoutInfo.visibleItemsInfo.firstOrNull { info ->
-            val key = info.key as? Long
-            key != null && key != id && key in ids &&
-                probe in info.bounds().translate(boundsDelta)
+        val minTop = visible.minOf { it.offset.y.toFloat() + boundsDelta.y }
+        val maxBottom = visible.maxOf { (it.offset.y + it.size.height).toFloat() + boundsDelta.y }
+
+        val hitKey: Long? = when {
+            !gridState.canScrollForward &&
+                (probe.y >= maxBottom || (autoScrollDir > 0 && pointer.y >= maxBottom - draggingSize.height * 0.25f)) ->
+                ids.lastOrNull()?.takeIf { it != id }
+            !gridState.canScrollBackward &&
+                (probe.y <= minTop || (autoScrollDir < 0 && pointer.y <= minTop + draggingSize.height * 0.25f)) ->
+                ids.firstOrNull()?.takeIf { it != id }
+            else -> visible.firstOrNull { info ->
+                val key = info.key as? Long
+                key != null && key != id && key in ids &&
+                    probe in info.bounds().translate(boundsDelta)
+            }?.key as? Long
         }
-        if (hit == null) {
+
+        if (hitKey == null) {
             if ((pointer - lastSwapPointer).getDistance() >= swapHysteresisPx) {
                 lastSwapTargetKey = null
             }
             return
         }
-        val hitKey = hit.key as? Long ?: return
-        if (hitKey == lastSwapTargetKey && (pointer - lastSwapPointer).getDistance() < swapHysteresisPx) {
+
+        val to = ids.indexOf(hitKey)
+        if (to < 0 || to == from) return
+        val newDir = if (to > from) 1 else -1
+
+        // 自动滚屏期间只允许顺着滚动方向推进，防止滚动时逆向回拉造成上下跳动
+        if (autoScrollDir != 0 && newDir != autoScrollDir) return
+
+        val pointerMoved = (pointer - lastSwapPointer).getDistance()
+        val scrolledEnough = abs(scrollDeltaSinceSwap) >= swapHysteresisPx
+        if (hitKey == lastSwapTargetKey && pointerMoved < swapHysteresisPx && !scrolledEnough) {
             return
         }
-        val to = ids.indexOf(hitKey)
-        val from = ids.indexOf(id)
-        if (to < 0 || from < 0 || to == from) return
+        // 刚朝某方向换位后，若手指和滚屏都还没跨过滞后距离，禁止立刻反向回弹（消除错列/不等高抖动）
+        if (lastSwapDirection != 0 && newDir == -lastSwapDirection &&
+            pointerMoved < swapHysteresisPx * 2f && !scrolledEnough
+        ) {
+            return
+        }
+
         val next = ids.toMutableList()
         next.removeAt(from)
         next.add(to.coerceIn(0, next.size), id)
-        val anchorIndex = gridState.firstVisibleItemIndex
-        val anchorOffset = gridState.firstVisibleItemScrollOffset
+
+        // 始终按非拖拽项的稳定 key 锚定滚动位置，避免索引位移把列表拉回上方
+        val currentFirstIdx = gridState.firstVisibleItemIndex
+        val currentFirstOffset = gridState.firstVisibleItemScrollOffset
+        val anchorCandidate = visible.firstOrNull { it.index == currentFirstIdx && it.key != id }
+        if (anchorCandidate != null) {
+            val anchorKey = anchorCandidate.key as? Long
+            val nextAnchorIndex = anchorKey?.let { next.indexOf(it) } ?: -1
+            if (nextAnchorIndex >= 0) {
+                gridState.requestScrollToItem(nextAnchorIndex, currentFirstOffset)
+            }
+        } else {
+            val draggedInfo = visible.firstOrNull { it.key == id }
+            val fallback = visible.filter { it.key != id }.minByOrNull { it.index }
+            val fallbackKey = fallback?.key as? Long
+            val nextFallbackIndex = fallbackKey?.let { next.indexOf(it) } ?: -1
+            if (draggedInfo != null && fallback != null && nextFallbackIndex >= 0) {
+                val topContentEdge = draggedInfo.offset.y + currentFirstOffset
+                val fallbackOffset = (topContentEdge - fallback.offset.y).coerceAtLeast(0)
+                gridState.requestScrollToItem(nextFallbackIndex, fallbackOffset)
+            }
+        }
+
         lastSwapTargetKey = hitKey
         lastSwapPointer = pointer
+        lastSwapDirection = newDir
+        scrollDeltaSinceSwap = 0f
         orderIds = next
-        gridState.requestScrollToItem(anchorIndex, anchorOffset)
         onSwap?.invoke()
     }
 
@@ -1240,19 +1319,35 @@ private class CardDragController(
                 val viewport = gridState.layoutInfo.viewportSize
                 if (viewport.height <= 0) continue
                 val topTh = autoScrollTopThresholdPx
-                val botTh = autoScrollBottomThresholdPx.coerceAtMost(viewport.height * 0.45f)
+                val botStart = autoScrollBottomThresholdPx.coerceAtMost(viewport.height * 0.45f)
+                val botFull = autoScrollBottomFullZonePx.coerceAtMost(botStart * 0.68f)
+                val rampSpan = (botStart - botFull).coerceAtLeast(1f)
                 val ratio = when {
                     pointer.y < topTh -> -((topTh - pointer.y) / topTh).coerceIn(0f, 1f)
-                    pointer.y > viewport.height - botTh ->
-                        ((pointer.y - (viewport.height - botTh)) / botTh).coerceIn(0f, 1f)
+                    pointer.y > viewport.height - botStart ->
+                        ((pointer.y - (viewport.height - botStart)) / rampSpan).coerceIn(0f, 1f)
                     else -> 0f
                 }
+                val dir = when {
+                    ratio > 0f -> 1
+                    ratio < 0f -> -1
+                    else -> 0
+                }
+                currentAutoScrollDir = dir
                 if (ratio != 0f) {
-                    val eased = if (ratio > 0f) ratio * ratio else -(ratio * ratio)
-                    val scrolled = gridState.scrollBy(eased * autoScrollMaxPxPerSec * dt)
-                    if (scrolled != 0f) updateTarget()
+                    val mag = abs(ratio)
+                    val easedMag = mag * (0.45f + 0.55f * mag)
+                    val signedSpeed = if (ratio > 0f) easedMag else -easedMag
+                    val scrolled = gridState.scrollBy(signedSpeed * autoScrollMaxPxPerSec * dt)
+                    if (scrolled != 0f) {
+                        scrollDeltaSinceSwap += scrolled
+                        updateTarget(autoScrollDir = dir)
+                    } else if ((dir > 0 && !gridState.canScrollForward) || (dir < 0 && !gridState.canScrollBackward)) {
+                        updateTarget(autoScrollDir = dir)
+                    }
                 }
             }
+            currentAutoScrollDir = 0
         }
     }
 
@@ -1260,6 +1355,8 @@ private class CardDragController(
         val id = draggingId ?: return
         if (settling) return
         settling = true
+        settleCommit = commit
+        currentAutoScrollDir = 0
         autoScrollJob?.cancel()
         autoScrollJob = null
         val ids = orderIds
