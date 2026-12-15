@@ -372,7 +372,9 @@ fun MeScreen(
                                 title = "从备份恢复",
                                 subtitle = "读取导出的 JSON 文件（支持合并追加或覆盖还原）",
                                 onClick = {
-                                    importBackupLauncher.launch(arrayOf("application/json", "text/plain"))
+                                    importBackupLauncher.launch(
+                                        arrayOf("application/json", "text/plain", "application/octet-stream")
+                                    )
                                 },
                             )
                         }
