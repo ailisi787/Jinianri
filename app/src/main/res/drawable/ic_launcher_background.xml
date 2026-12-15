@@ -5,42 +5,17 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- 暖陶红纸墨渐变底色：呼应 App 主题陶土主色 -->
-    <path android:pathData="M0,0h108v108h-108z">
+    <!-- 柔和粉紫渐变底（对角） -->
+    <path android:pathData="M0,0 h108 v108 h-108 Z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:endX="100"
-                android:endY="102"
-                android:startX="8"
-                android:startY="6"
-                android:type="linear">
-                <item
-                    android:color="#E28E6F"
-                    android:offset="0.0" />
-                <item
-                    android:color="#CC7556"
-                    android:offset="0.52" />
-                <item
-                    android:color="#99422A"
-                    android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
-    <!-- 左上角暖杏柔光，增强液态玻璃立体感 -->
-    <path android:pathData="M0,0h108v108h-108z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:centerX="28"
-                android:centerY="22"
-                android:gradientRadius="72"
-                android:type="radial">
-                <item
-                    android:color="#32FFF8F0"
-                    android:offset="0.0" />
-                <item
-                    android:color="#00FFF8F0"
-                    android:offset="1.0" />
-            </gradient>
+                android:type="linear"
+                android:startX="0"
+                android:startY="0"
+                android:endX="108"
+                android:endY="108"
+                android:startColor="#FBE3F0"
+                android:endColor="#E4DDFF" />
         </aapt:attr>
     </path>
 </vector>
