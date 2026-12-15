@@ -313,7 +313,7 @@ fun HomeScreen(
                             .fillMaxWidth()
                             .weight(1f)
                             .onGloballyPositioned { containerCoordinates.value = it }
-                            .pointerInput(dragController, haptics, density, bottomInset) {
+                            .pointerInput(dragController, gridState, haptics, density, bottomInset) {
                                 val swapHysteresisPx = with(density) { 18.dp.toPx() }
                                 val autoScrollTopPx = with(density) { 52.dp.toPx() }
                                 val autoScrollBottomPx = with(density) { (110.dp + bottomInset).toPx() }
@@ -325,10 +325,21 @@ fun HomeScreen(
                                     autoScrollMaxPxPerSec = autoScrollMaxPxPerSec,
                                 )
                                 awaitEachGesture {
-                                    val down = awaitFirstDown(requireUnconsumed = false)
-                                    // 正在落位或刚触停惯性滑动时不进入长按拖拽，避免误触
-                                    if (down.isConsumed || dragController.settling) return@awaitEachGesture
-                                    val longPress = awaitLongPressOrNull(down) ?: return@awaitEachGesture
+                                    // 在 Initial 阶段先采集惯性滚动状态，再越过当前 DOWN 的 Main 阶段：
+                                    // 卡片的 clickable 会在 Main 消费 DOWN 本身，若直接检查 down.isConsumed 会把正常卡片长按全部拦掉。
+                                    val downInitial = awaitFirstDown(
+                                        requireUnconsumed = false,
+                                        pass = PointerEventPass.Initial,
+                                    )
+                                    val wasScrolling = gridState.isScrollInProgress
+                                    val downMain = awaitPointerEvent(PointerEventPass.Main)
+                                        .changes
+                                        .firstOrNull { it.id == downInitial.id }
+                                        ?: return@awaitEachGesture
+                                    if (wasScrolling || downInitial.isConsumed || dragController.settling || !downMain.pressed) {
+                                        return@awaitEachGesture
+                                    }
+                                    val longPress = awaitLongPressOrNull(downMain) ?: return@awaitEachGesture
                                     val picked = hitTestVisibleCard(
                                         containerPos = longPress.position,
                                         containerCoords = containerCoordinates.value,
@@ -349,7 +360,7 @@ fun HomeScreen(
                                     var cancelled = false
                                     while (true) {
                                         val event = awaitPointerEvent(PointerEventPass.Initial)
-                                        val change = event.changes.firstOrNull { it.id == down.id }
+                                        val change = event.changes.firstOrNull { it.id == downMain.id }
                                         if (change == null) {
                                             cancelled = true
                                             break
@@ -1255,18 +1266,21 @@ private class CardDragController(
         settleStartOffset = overlayOffset
         settleTarget = destination ?: overlayOffset
         scope.launch {
-            if (changed) onDrop?.invoke(ids)
-            val glide = launch {
-                settleProgress.animateTo(1f, tween(durationMillis = 135, easing = FastOutSlowInEasing))
+            try {
+                if (changed) onDrop?.invoke(ids)
+                val glide = launch {
+                    settleProgress.animateTo(1f, tween(durationMillis = 135, easing = FastOutSlowInEasing))
+                }
+                val lower = launch {
+                    liftAnimation.animateTo(0f, tween(durationMillis = 135, easing = FastOutSlowInEasing))
+                }
+                glide.join()
+                lower.join()
+            } finally {
+                draggingId = null
+                settling = false
+                orderIds = if (changed) ids else null
             }
-            val lower = launch {
-                liftAnimation.animateTo(0f, tween(durationMillis = 135, easing = FastOutSlowInEasing))
-            }
-            glide.join()
-            lower.join()
-            draggingId = null
-            settling = false
-            orderIds = if (changed) ids else null
         }
     }
 
