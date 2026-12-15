@@ -44,4 +44,10 @@ class UpdateCheckerTest {
         assertFalse(UpdateChecker.isNewer("nightly", "1.9"))
         assertFalse(UpdateChecker.isNewer("1.10", "dev"))
     }
+
+    @Test
+    fun `大版本号数字段不会整数溢出崩溃`() {
+        assertTrue(UpdateChecker.isNewer("v202612150123456789", "1.12"))
+        assertFalse(UpdateChecker.isNewer("1.12", "202612150123456789"))
+    }
 }

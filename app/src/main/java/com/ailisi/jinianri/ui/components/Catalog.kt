@@ -61,5 +61,5 @@ fun colorOf(argb: Long): Color = Color(argb.toInt())
  */
 fun readableCategoryColor(color: Color): Color {
     val luminance = color.luminance()
-    return if (luminance > 0.30f) lerp(color, Color.Black, 0.45f) else color
+    return if (luminance > 0.20f) lerp(color, Color.Black, 0.45f) else color
 }

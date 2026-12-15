@@ -238,8 +238,8 @@ internal fun PeriodDetailScreen(
 
     dayAction?.let { day ->
         val mark = PeriodEngine.dayType(day, cycleModels, prediction, today)
-        // 已记录 / 正在经期的日子里不能再「从这天开始」
-        val canStart = mark != PeriodDayType.RECORDED && mark != PeriodDayType.ONGOING
+        // 未来日期或已记录/进行中的日期不可再标记开始/结束
+        val canStart = !day.isAfter(today) && mark != PeriodDayType.RECORDED && mark != PeriodDayType.ONGOING
         GlassAlertDialog(
             onDismissRequest = { dayAction = null },
             title = {
@@ -291,7 +291,7 @@ internal fun PeriodDetailScreen(
             dismissButton = {
                 Row {
                     val open = cycles.lastOrNull { it.endEpochDay == null }
-                    if (open != null && day.toEpochDay() >= open.startEpochDay) {
+                    if (open != null && !day.isAfter(today) && day.toEpochDay() >= open.startEpochDay) {
                         TextButton(onClick = {
                             dayAction = null
                             write { cb -> viewModel.recordPeriodEnd(event.id, day, cb) }
@@ -638,6 +638,11 @@ private fun PeriodCalendar(
 
         Spacer(Modifier.height(2.dp))
 
+        val dayTypes = remember(shownMonth, cycles, prediction, today) {
+            (1..days).associateWith { d ->
+                PeriodEngine.dayType(shownMonth.atDay(d), cycles, prediction, today)
+            }
+        }
         for (row in 0 until rows) {
             Row(Modifier.fillMaxWidth()) {
                 for (col in 0 until 7) {
@@ -648,7 +653,7 @@ private fun PeriodCalendar(
                         PeriodDayCell(
                             date = date,
                             today = today,
-                            type = PeriodEngine.dayType(date, cycles, prediction, today),
+                            type = dayTypes[dayOfMonth] ?: PeriodDayType.NONE,
                             modifier = Modifier.weight(1f),
                             onClick = { onDayClick(date) },
                         )

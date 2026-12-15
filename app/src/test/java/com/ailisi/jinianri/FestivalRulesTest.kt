@@ -214,4 +214,29 @@ class FestivalRulesTest {
         assertEquals(LocalDate.of(2026, 10, 1), nationalDay.nextDate(LocalDate.of(2026, 9, 11)))
         assertEquals(LocalDate.of(2027, 10, 1), nationalDay.nextDate(LocalDate.of(2026, 10, 2)))
     }
+
+    @Test
+    fun `春节前一周查看除夕与小年不跳过本年`() {
+        val all = FestivalGroups.flatMap { it.festivals }
+        val chuxi = all.first { it.name == "除夕" }
+        val xiaonian = all.first { it.name == "小年" }
+        // 2027-01-15 处于丙午农历腊月初八，尚未过 2026 农历年除夕（2027-02-05）与小年（2027-01-30）
+        assertEquals(LocalDate.of(2027, 2, 5), chuxi.nextDate(LocalDate.of(2027, 1, 15)))
+        assertEquals(LocalDate.of(2027, 1, 30), xiaonian.nextDate(LocalDate.of(2027, 1, 15)))
+    }
+
+    @Test
+    fun `公历固定节日校验日期与每年重复属性`() {
+        val nationalDay = FestivalGroups.flatMap { it.festivals }.first { it.name == "国庆节" }
+        val real = nationalDay.toEvent(LocalDate.of(2026, 10, 1))
+        assertTrue(nationalDay.matches(real))
+        assertFalse(nationalDay.matches(real.copy(dateEpochDay = LocalDate.of(2026, 5, 1).toEpochDay())))
+        assertFalse(nationalDay.matches(real.copy(repeatYearly = false)))
+    }
+
+    @Test
+    fun `不存在第五个星期几的月份返回 null 不溢出到下个月`() {
+        // 2026 年 2 月只有 4 个星期三，nth=5 应当返回 null
+        assertNull(FestivalRules.occurrenceInYear(FestivalRules.nthWeekdayRule(2, DayOfWeek.WEDNESDAY, 5), 2026))
+    }
 }

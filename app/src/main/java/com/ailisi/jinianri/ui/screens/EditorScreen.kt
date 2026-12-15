@@ -1,5 +1,11 @@
 package com.ailisi.jinianri.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -17,11 +23,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,9 +73,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.core.content.ContextCompat
 import com.ailisi.jinianri.data.EventEntity
 import com.ailisi.jinianri.domain.DateEngine
 import com.ailisi.jinianri.ui.MainViewModel
@@ -92,13 +106,20 @@ fun EditorScreen(
     viewModel: MainViewModel,
     eventId: Long,
     presetCategoryId: Long?,
+    presetEpochDay: Long = -1L,
     onBack: () -> Unit,
     onSaved: (Long) -> Unit,
 ) {
+    val context = LocalContext.current
     val categories by viewModel.categories.collectAsState()
     val showFertility by viewModel.showPeriodFertility.collectAsState()
     var loaded by remember { mutableStateOf(eventId <= 0) }
     var editing by remember { mutableStateOf<EventEntity?>(null) }
+
+    val initialDate = remember(presetEpochDay) {
+        presetEpochDay.takeIf { it > 0L }?.let { LocalDate.ofEpochDay(it) } ?: LocalDate.now()
+    }
+    val initialLunar = remember(initialDate) { DateEngine.toLunar(initialDate) }
 
     // 表单状态
     var kind by remember { mutableStateOf(EventEntity.KIND_EVENT) }
@@ -106,16 +127,29 @@ fun EditorScreen(
     var periodLength by remember { mutableStateOf(0) }
     var title by remember { mutableStateOf("") }
     var isLunar by remember { mutableStateOf(false) }
-    var solarDate by remember { mutableStateOf(LocalDate.now()) }
-    var lunarYear by remember { mutableStateOf(DateEngine.toLunar(LocalDate.now()).first) }
-    var lunarMonth by remember { mutableStateOf(DateEngine.toLunar(LocalDate.now()).second) }
-    var lunarDay by remember { mutableStateOf(DateEngine.toLunar(LocalDate.now()).third) }
+    var solarDate by remember { mutableStateOf(initialDate) }
+    var lunarYear by remember { mutableStateOf(initialLunar.first) }
+    var lunarMonth by remember { mutableStateOf(initialLunar.second) }
+    var lunarDay by remember { mutableStateOf(initialLunar.third) }
     var repeatYearly by remember { mutableStateOf(true) }
     var countUp by remember { mutableStateOf(false) }
     var categoryId by remember { mutableStateOf<Long?>(presetCategoryId) }
     var iconKey by remember { mutableStateOf("") }
     var remindDays by remember { mutableStateOf<Int?>(null) }
     var note by remember { mutableStateOf("") }
+    var saving by remember { mutableStateOf(false) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {}
+    val ensureNotificationPermission = {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     var showSolarPicker by remember { mutableStateOf(false) }
     var showLunarPicker by remember { mutableStateOf(false) }
@@ -198,7 +232,8 @@ fun EditorScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding),
+                    .padding(padding)
+                    .imePadding(),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 120.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
@@ -209,9 +244,10 @@ fun EditorScreen(
                         locked = eventId > 0,
                         onKindChange = { newKind ->
                             kind = newKind
-                            // 选经期时给个默认名字，用户不用每次都输入
-                            if (newKind == EventEntity.KIND_PERIOD && title.isBlank()) {
-                                title = "经期"
+                            // 选经期时给个默认名字并收敛提前提醒天数上限，避免把 30 天带进经期记录
+                            if (newKind == EventEntity.KIND_PERIOD) {
+                                if (title.isBlank()) title = "经期"
+                                remindDays = remindDays?.coerceAtMost(7)
                             }
                         },
                     )
@@ -237,7 +273,10 @@ fun EditorScreen(
                         periodLength = periodLength,
                         onPeriodLength = { periodLength = it },
                         remindDays = remindDays,
-                        onRemindDays = { remindDays = it },
+                        onRemindDays = { days ->
+                            remindDays = days
+                            if (days != null) ensureNotificationPermission()
+                        },
                         showFertility = showFertility,
                         onShowFertility = viewModel::setPeriodFertilityVisible,
                         note = note,
@@ -531,7 +570,10 @@ fun EditorScreen(
                                     PaperChip(
                                         label = label,
                                         selected = remindDays == value,
-                                        onClick = { remindDays = value },
+                                        onClick = {
+                                            remindDays = value
+                                            if (value != null) ensureNotificationPermission()
+                                        },
                                     )
                                 }
                             }
@@ -627,7 +669,9 @@ fun EditorScreen(
                 item {
                     Spacer(Modifier.height(4.dp))
                     GlassPillButton(
+                        enabled = !saving,
                         onClick = {
+                            if (saving) return@GlassPillButton
                             if (title.isBlank()) {
                                 titleError = true
                                 return@GlassPillButton
@@ -673,15 +717,28 @@ fun EditorScreen(
                                 remindDaysBefore = remindDays,
                                 note = note.trim(),
                             )
+                            saving = true
                             when {
                                 eventId > 0 -> {
                                     viewModel.updateEvent(entity)
                                     onSaved(eventId)
                                 }
                                 isPeriodKind -> viewModel.addPeriodEvent(entity, solarDate) { id ->
-                                    onSaved(id)
+                                    if (id > 0) {
+                                        onSaved(id)
+                                    } else {
+                                        saving = false
+                                        Toast.makeText(context, "保存失败，请重试", Toast.LENGTH_SHORT).show()
+                                    }
                                 }
-                                else -> viewModel.addEvent(entity) { id -> onSaved(id) }
+                                else -> viewModel.addEvent(entity) { id ->
+                                    if (id > 0) {
+                                        onSaved(id)
+                                    } else {
+                                        saving = false
+                                        Toast.makeText(context, "保存失败，请重试", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
                             }
                         },
                         material = GlassButtonMaterial.Tinted,
@@ -823,7 +880,7 @@ fun LunarPickerDialog(
                 WheelRow(
                     values = (1..maxDay).toList(),
                     selected = day.coerceAtMost(maxDay),
-                    display = { d -> "初$d" },
+                    display = { d -> DateEngine.lunarDayText(d) },
                     onSelect = { day = it },
                 )
                 Spacer(Modifier.height(18.dp))
@@ -855,7 +912,17 @@ private fun WheelRow(
     display: (Int) -> String,
     onSelect: (Int) -> Unit,
 ) {
+    val initialIndex = remember(values) { values.indexOf(selected).coerceAtLeast(0) }
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (initialIndex - 2).coerceAtLeast(0))
+    LaunchedEffect(selected) {
+        val idx = values.indexOf(selected)
+        if (idx >= 0) {
+            val isVisible = listState.layoutInfo.visibleItemsInfo.any { it.index == idx }
+            if (!isVisible) listState.animateScrollToItem((idx - 2).coerceAtLeast(0))
+        }
+    }
     LazyRow(
+        state = listState,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1038,8 +1105,7 @@ fun CategoryEditDialog(
     }
 }
 
-/** 事件图标选择对话框：按分组展示 Fluent Emoji，可清除选择 */
-@OptIn(ExperimentalLayoutApi::class)
+/** 事件图标选择对话框：支持搜索与按需懒加载分组展示 */
 @Composable
 fun EventIconPickerDialog(
     initialKey: String,
@@ -1047,59 +1113,87 @@ fun EventIconPickerDialog(
     onDismiss: () -> Unit,
 ) {
     var selectedKey by remember { mutableStateOf(initialKey) }
+    var filterQuery by remember { mutableStateOf("") }
+    val filteredGroups = remember(filterQuery) {
+        val q = filterQuery.trim()
+        if (q.isEmpty()) EventIconGroups
+        else EventIconGroups.mapNotNull { (group, icons) ->
+            val hits = icons.filter {
+                it.label.contains(q, ignoreCase = true) ||
+                    it.key.contains(q, ignoreCase = true) ||
+                    group.contains(q, ignoreCase = true)
+            }
+            if (hits.isEmpty()) null else group to hits
+        }
+    }
 
     Dialog(onDismissRequest = onDismiss) {
         GlassDialogSurface(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(22.dp)) {
                 Text("选择 3D 图标", style = MaterialTheme.typography.headlineSmall)
-                Spacer(Modifier.height(14.dp))
-                Column(
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = filterQuery,
+                    onValueChange = { filterQuery = it },
+                    placeholder = { Text("搜索图标（如：生日、足球、考试）") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(52.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 420.dp)
-                        .verticalScroll(rememberScrollState()),
+                        .heightIn(max = 360.dp),
                 ) {
-                    PaperChip(
-                        label = "不使用图标",
-                        selected = selectedKey.isEmpty(),
-                        onClick = { selectedKey = "" },
-                    )
-                    EventIconGroups.forEach { (groupName, icons) ->
-                        Spacer(Modifier.height(14.dp))
-                        Kicker(groupName)
-                        Spacer(Modifier.height(8.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            icons.forEach { icon ->
-                                val selected = icon.key == selectedKey
-                                Box(
-                                    modifier = Modifier
-                                        .size(52.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                                        .border(
-                                            width = if (selected) 1.5.dp else 0.8.dp,
-                                            color = if (selected) MaterialTheme.colorScheme.primary else AppHairline,
-                                            shape = RoundedCornerShape(8.dp),
-                                        )
-                                        .clickable {
-                                            selectedKey = if (selected) "" else icon.key
-                                        },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Image(
-                                        painter = painterResource(icon.resId),
-                                        contentDescription = icon.label,
-                                        modifier = Modifier.size(36.dp),
+                    if (filterQuery.isBlank()) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Row {
+                                PaperChip(
+                                    label = "不使用图标",
+                                    selected = selectedKey.isEmpty(),
+                                    onClick = { selectedKey = "" },
+                                )
+                            }
+                        }
+                    }
+                    filteredGroups.forEach { (groupName, icons) ->
+                        item(key = "hdr-$groupName", span = { GridItemSpan(maxLineSpan) }) {
+                            Column {
+                                Spacer(Modifier.height(4.dp))
+                                Kicker(groupName)
+                            }
+                        }
+                        items(icons, key = { it.key }) { icon ->
+                            val selected = icon.key == selectedKey
+                            Box(
+                                modifier = Modifier
+                                    .size(52.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                                    .border(
+                                        width = if (selected) 1.5.dp else 0.8.dp,
+                                        color = if (selected) MaterialTheme.colorScheme.primary else AppHairline,
+                                        shape = RoundedCornerShape(8.dp),
                                     )
-                                }
+                                    .clickable {
+                                        selectedKey = if (selected) "" else icon.key
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Image(
+                                    painter = painterResource(icon.resId),
+                                    contentDescription = icon.label,
+                                    modifier = Modifier.size(36.dp),
+                                )
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(16.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,

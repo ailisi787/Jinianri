@@ -89,7 +89,7 @@ private fun shortDate(date: java.time.LocalDate?): String =
 @Composable
 internal fun PeriodRow(
     card: EventCard,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     glassLift: Float = 0f,
     glassLiftProvider: (() -> Float)? = null,
@@ -189,7 +189,7 @@ internal fun PeriodRow(
 @Composable
 internal fun PeriodGridCard(
     card: EventCard,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     glassLift: Float = 0f,
     glassLiftProvider: (() -> Float)? = null,

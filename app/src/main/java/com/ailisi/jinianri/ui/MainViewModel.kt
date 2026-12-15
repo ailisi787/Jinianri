@@ -2,26 +2,37 @@ package com.ailisi.jinianri.ui
 
 import android.app.Application
 import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.ailisi.jinianri.JinianriApp
+import com.ailisi.jinianri.data.BackupCodec
 import com.ailisi.jinianri.data.CategoryEntity
 import com.ailisi.jinianri.data.EventEntity
+import com.ailisi.jinianri.data.JinianriBackup
+import com.ailisi.jinianri.data.JinianriDatabase
 import com.ailisi.jinianri.data.PeriodCycleEntity
 import com.ailisi.jinianri.domain.DateEngine
 import com.ailisi.jinianri.domain.Festival
 import com.ailisi.jinianri.domain.PeriodCycle
 import com.ailisi.jinianri.domain.PeriodEngine
 import com.ailisi.jinianri.domain.PeriodPrediction
+import com.ailisi.jinianri.domain.PeriodReminderWorker
 import com.ailisi.jinianri.domain.PeriodRules
+import com.ailisi.jinianri.domain.ReminderWorker
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
@@ -42,7 +53,10 @@ data class CategoryWithCount(
     val count: Int,
 )
 
-class MainViewModel(app: Application) : AndroidViewModel(app) {
+class MainViewModel(
+    app: Application,
+    private val savedState: SavedStateHandle,
+) : AndroidViewModel(app) {
     private val repo = (app as JinianriApp).repository
     private val uiPrefs = app.getSharedPreferences("jinianri_ui", Context.MODE_PRIVATE)
 
@@ -65,11 +79,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         uiPrefs.edit().putString("theme_key", key).apply()
     }
 
-    /** 搜索关键字 */
-    val searchQuery = MutableStateFlow("")
+    /** 搜索关键字（随 SavedStateHandle 保留） */
+    val searchQuery = MutableStateFlow(savedState.get<String>("search_query").orEmpty())
 
     /** 当前选中的分类筛选：null = 全部 */
-    val selectedCategoryId = MutableStateFlow<Long?>(null)
+    val selectedCategoryId = MutableStateFlow(
+        savedState.get<Long>("selected_category_id")?.takeIf { it > 0L }
+    )
 
     /**
      * 今天。应用回到前台时由 [refreshToday] 更新，
@@ -86,13 +102,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val categories: StateFlow<List<CategoryEntity>> =
         repo.observeCategories().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    /**
-     * 事件表是否已经读到过至少一次真实结果。
-     *
-     * `stateIn` 的初始值是空列表，首帧分不清「正在读」和「确实没有事件」。
-     * 必须在 [cards] **发射之后**才置位：直接挂在源流上会比 cards 早一帧，
-     * 那一帧里 loaded=true 而 cards 仍是初始空列表，界面就会闪一下空状态。
-     */
+    /** 经期详情是否展示排卵 / 易孕期（默认展示） */
+    private val _showPeriodFertility = MutableStateFlow(
+        uiPrefs.getBoolean("period_show_fertility", true)
+    )
+    val showPeriodFertility: StateFlow<Boolean> = _showPeriodFertility
+
+    fun setPeriodFertilityVisible(visible: Boolean) {
+        _showPeriodFertility.value = visible
+        uiPrefs.edit().putBoolean("period_show_fertility", visible).apply()
+    }
+
     private val _loaded = MutableStateFlow(false)
     val loaded: StateFlow<Boolean> = _loaded
 
@@ -101,10 +121,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             repo.observeEvents(),
             repo.observePeriodCycles(),
             _today,
-        ) { events, periodCycles, today ->
+            _showPeriodFertility,
+        ) { events, periodCycles, today, showFertility ->
             val cyclesByEvent = periodCycles.groupBy { it.eventId }
             events.map { event ->
-                toCard(event, cyclesByEvent[event.id].orEmpty(), today)
+                toCard(event, cyclesByEvent[event.id].orEmpty(), today, showFertility)
             }.sortedWith(
                 compareBy(
                     { it.event.sortOrder ?: Int.MAX_VALUE },
@@ -112,14 +133,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     { it.event.title },
                 )
             )
-        }.onEach { _loaded.value = true }
+        }
+            .flowOn(Dispatchers.Default)
+            .onEach { _loaded.value = true }
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val hasCustomSortOrder: StateFlow<Boolean> =
+        cards.map { list -> list.any { it.event.sortOrder != null } }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     /** 普通事件走 DateEngine；经期条目走 PeriodEngine（日期由周期记录推算） */
     private fun toCard(
         event: EventEntity,
         cycles: List<PeriodCycleEntity>,
         today: LocalDate,
+        showFertility: Boolean,
     ): EventCard {
         if (event.kind == EventEntity.KIND_PERIOD) {
             val prediction = PeriodEngine.predict(
@@ -127,7 +155,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 today = today,
                 manualCycleDays = event.cycleLengthDays,
                 manualPeriodDays = event.periodLengthDays,
-                showFertility = _showPeriodFertility.value,
+                showFertility = showFertility,
             )
             val expected = prediction.expectedStart
             return EventCard(
@@ -153,77 +181,97 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             nextDate = timing.nextDate,
             daysUntil = timing.daysUntil,
             daysSince = timing.daysSince,
-            // 单次事件在今天也是「就是今天」，与详情页口径保持一致
-            isToday = timing.daysUntil == 0L,
+            // 正计时与详情页口径一致：即使落在周年当天也不替换成「就是今天」
+            isToday = timing.daysUntil == 0L && !event.countUp,
         )
     }
 
-    /** 筛选后的卡片：分类过滤 + 搜索 */
+    /** 筛选后的卡片：统一处理 null / 1L 未分类口径，并支持按事件名、备注或分类名搜索 */
     val filteredCards: StateFlow<List<EventCard>> =
-        combine(cards, searchQuery, selectedCategoryId) { list, query, categoryId ->
+        combine(cards, categories, searchQuery, selectedCategoryId) { list, cats, query, categoryId ->
+            val catMap = cats.associateBy { it.id }
+            val catIds = catMap.keys
+            val q = query.trim()
             list.filter { card ->
-                val matchCategory = categoryId == null || card.event.categoryId == categoryId
-                val q = query.trim()
+                val evCat = card.event.categoryId
+                val matchCategory = when (categoryId) {
+                    null -> true
+                    JinianriDatabase.UNCATEGORIZED_ID ->
+                        evCat == null || evCat == JinianriDatabase.UNCATEGORIZED_ID || evCat !in catIds
+                    else -> evCat == categoryId
+                }
+                val catName = evCat?.let { catMap[it]?.name }.orEmpty()
                 val matchQuery = q.isEmpty() ||
                     card.event.title.contains(q, ignoreCase = true) ||
-                    card.event.note.contains(q, ignoreCase = true)
+                    card.event.note.contains(q, ignoreCase = true) ||
+                    catName.contains(q, ignoreCase = true)
                 matchCategory && matchQuery
             }
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        }
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    /** 各分类下的事件数量（用于分类管理显示） */
+    /** 各分类下的事件数量（未分类同步统计 categoryId == null / 1L / 悬空分类） */
     val categoryCounts: StateFlow<Map<Long, Int>> =
         repo.observeEvents().combine(categories) { events, cats ->
-            cats.associate { cat -> cat.id to events.count { it.categoryId == cat.id } }
+            val ids = cats.map { it.id }.toSet()
+            cats.associate { cat ->
+                val count = if (cat.id == JinianriDatabase.UNCATEGORIZED_ID) {
+                    events.count {
+                        it.categoryId == null || it.categoryId == JinianriDatabase.UNCATEGORIZED_ID || it.categoryId !in ids
+                    }
+                } else {
+                    events.count { it.categoryId == cat.id }
+                }
+                cat.id to count
+            }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     /** 未分类数量 */
     val uncategorizedCount: StateFlow<Int> =
         repo.observeEvents().combine(categories) { events, cats ->
             val ids = cats.map { it.id }.toSet()
-            events.count { it.categoryId == null || it.categoryId !in ids }
+            events.count {
+                it.categoryId == null || it.categoryId == JinianriDatabase.UNCATEGORIZED_ID || it.categoryId !in ids
+            }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
     fun setSearch(query: String) {
         searchQuery.value = query
+        savedState["search_query"] = query
     }
 
     fun selectCategory(id: Long?) {
         selectedCategoryId.value = id
+        savedState["selected_category_id"] = id ?: -1L
     }
 
     fun addEvent(event: EventEntity, onDone: (Long) -> Unit = {}) {
         viewModelScope.launch {
             val id = repo.addEvent(event)
+            if (event.remindDaysBefore != null) ReminderWorker.checkSoon(getApplication())
             onDone(id)
         }
     }
 
-    /**
-     * 导入节日：按今天算好每个节日的下一次发生日，批量写入并归入「节日」分类。
-     *
-     * @param onDone 返回实际导入条数
-     */
+    /** 批量导入选中的节日（放在默认工作线程计算历法） */
     fun importFestivals(festivals: List<Festival>, onDone: (Int) -> Unit = {}) {
         if (festivals.isEmpty()) {
             onDone(0)
             return
         }
         viewModelScope.launch {
-            val from = LocalDate.now()
-            val events = festivals.mapNotNull { festival ->
-                festival.nextDate(from)?.let { festival.toEvent(it) }
+            val events = withContext(Dispatchers.Default) {
+                val from = LocalDate.now()
+                festivals.mapNotNull { festival ->
+                    festival.nextDate(from)?.let { festival.toEvent(it) }
+                }
             }
-            onDone(repo.importFestivals(events))
+            val count = repo.importFestivals(events)
+            onDone(count)
         }
     }
 
-    /**
-     * 应用首页拖拽后的新顺序。
-     *
-     * [visibleOrder] 是当前可见卡片的 id 新顺序；未出现在其中的卡片保持原有相对位置，
-     * 最后把完整顺序写入每个事件的 sortOrder（0..n-1）。
-     */
     fun reorderCards(visibleOrder: List<Long>) {
         if (visibleOrder.isEmpty()) return
         viewModelScope.launch {
@@ -246,51 +294,43 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun resetCustomSortOrder() {
+        viewModelScope.launch { repo.resetSortOrder() }
+    }
+
     fun updateEvent(event: EventEntity) {
-        viewModelScope.launch { repo.updateEvent(event) }
+        viewModelScope.launch {
+            repo.updateEvent(event)
+            uiPrefs.edit().remove(ReminderWorker.markerKeyOf(event.id)).apply()
+            if (event.kind == EventEntity.KIND_PERIOD) {
+                if (event.remindDaysBefore != null) PeriodReminderWorker.checkSoon(getApplication())
+            } else {
+                if (event.remindDaysBefore != null) ReminderWorker.checkSoon(getApplication())
+            }
+        }
     }
 
     // ---------- 经期 ----------
 
-    /** 所有经期记录（数据量很小，首页预测需要一次取全） */
     val periodCycles: StateFlow<List<PeriodCycleEntity>> =
         repo.observePeriodCycles().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     fun observePeriodCycles(eventId: Long): Flow<List<PeriodCycleEntity>> =
         repo.observePeriodCycles(eventId)
 
-    /** 经期详情是否展示排卵 / 易孕期（默认展示） */
-    private val _showPeriodFertility = MutableStateFlow(
-        uiPrefs.getBoolean("period_show_fertility", true)
-    )
-    val showPeriodFertility: StateFlow<Boolean> = _showPeriodFertility
-
-    fun setPeriodFertilityVisible(visible: Boolean) {
-        _showPeriodFertility.value = visible
-        uiPrefs.edit().putBoolean("period_show_fertility", visible).apply()
-    }
-
-    /** 新建经期条目：事件 + 第一条周期记录 */
+    /** 新建经期条目：单事务同时写入事件与首条周期记录 */
     fun addPeriodEvent(event: EventEntity, firstStart: LocalDate, onDone: (Long) -> Unit = {}) {
         viewModelScope.launch {
             try {
-                val id = repo.addEvent(event.copy(dateEpochDay = firstStart.toEpochDay()))
-                repo.addPeriodCycle(
-                    PeriodCycleEntity(eventId = id, startEpochDay = firstStart.toEpochDay())
-                )
+                val id = repo.addPeriodEventWithFirstCycle(event, firstStart.toEpochDay())
+                if (event.remindDaysBefore != null) PeriodReminderWorker.checkSoon(getApplication())
                 onDone(id)
-            } catch (e: Exception) {
-                // 写入失败时不要让异常冒到主线程把进程带崩
+            } catch (_: Exception) {
                 onDone(-1L)
             }
         }
     }
 
-    /**
-     * 记录一次经期开始。
-     *
-     * @param closePrevious 上一条未结束时是否确认收尾（结束日 = 开始日前一天）
-     */
     fun recordPeriodStart(
         eventId: Long,
         start: LocalDate = LocalDate.now(),
@@ -318,7 +358,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
             }
-            // 与已有记录做完整校验：不能从一段已记录的经期里重新开始（正在收尾的那条不算）
             val others = existing
                 .filter { it.id != open?.id }
                 .map { PeriodCycle(it.startEpochDay, it.endEpochDay) }
@@ -330,7 +369,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val closeAt = open?.let { start.minusDays(1).toEpochDay() }
             try {
                 repo.startPeriod(eventId, start.toEpochDay(), closeAt)
-            } catch (e: Exception) {
+                PeriodReminderWorker.checkSoon(getApplication())
+            } catch (_: Exception) {
                 onResult("保存失败，请重试")
                 return@launch
             }
@@ -350,15 +390,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             val ok = try {
                 repo.endPeriod(eventId, end.toEpochDay())
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 onResult("保存失败，请重试")
                 return@launch
             }
+            if (ok) PeriodReminderWorker.checkSoon(getApplication())
             onResult(if (ok) null else "没有进行中的记录")
         }
     }
 
-    /** 手动补记一条完整记录（日历里选择日期用） */
     fun addPeriodCycle(
         eventId: Long,
         start: LocalDate,
@@ -383,7 +423,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         note = note,
                     )
                 )
-            } catch (e: Exception) {
+                PeriodReminderWorker.checkSoon(getApplication())
+            } catch (_: Exception) {
                 onResult("保存失败，请重试")
                 return@launch
             }
@@ -415,7 +456,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         note = note,
                     )
                 )
-            } catch (e: Exception) {
+                PeriodReminderWorker.checkSoon(getApplication())
+            } catch (_: Exception) {
                 onResult("保存失败，请重试")
                 return@launch
             }
@@ -424,11 +466,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun deletePeriodCycle(cycle: PeriodCycleEntity) {
-        viewModelScope.launch { repo.deletePeriodCycle(cycle) }
+        viewModelScope.launch {
+            repo.deletePeriodCycle(cycle)
+            PeriodReminderWorker.checkSoon(getApplication())
+        }
     }
 
     fun deleteEvent(event: EventEntity) {
-        viewModelScope.launch { repo.deleteEvent(event) }
+        viewModelScope.launch {
+            repo.deleteEvent(event)
+            uiPrefs.edit()
+                .remove(ReminderWorker.markerKeyOf(event.id))
+                .remove(PeriodReminderWorker.markerKeyOf(event.id))
+                .apply()
+        }
     }
 
     suspend fun eventById(id: Long): EventEntity? = repo.eventById(id)
@@ -457,6 +508,66 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val item = list.removeAt(from)
             list.add(to, item)
             repo.updateCategories(list.mapIndexed { index, c -> c.copy(sortOrder = index) })
+        }
+    }
+
+    // ---------- 本地备份导出与恢复 ----------
+
+    fun exportBackupToUri(uri: Uri, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                try {
+                    val snapshot = repo.exportBackup()
+                    val text = BackupCodec.encode(snapshot)
+                    val resolver = getApplication<Application>().contentResolver
+                    val out = resolver.openOutputStream(uri, "wt") ?: return@withContext false
+                    out.use {
+                        it.write(text.toByteArray(Charsets.UTF_8))
+                        it.flush()
+                    }
+                    true
+                } catch (_: Exception) {
+                    false
+                }
+            }
+            onDone(ok)
+        }
+    }
+
+    fun readBackupFromUri(uri: Uri, onDone: (JinianriBackup?) -> Unit) {
+        viewModelScope.launch {
+            val backup = withContext(Dispatchers.IO) {
+                try {
+                    val resolver = getApplication<Application>().contentResolver
+                    val input = resolver.openInputStream(uri) ?: return@withContext null
+                    val raw = input.use { stream ->
+                        val bytes = stream.readBytes()
+                        require(bytes.size <= 8 * 1024 * 1024)
+                        bytes.toString(Charsets.UTF_8)
+                    }
+                    BackupCodec.decode(raw)
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            onDone(backup)
+        }
+    }
+
+    fun restoreBackup(backup: JinianriBackup, replaceExisting: Boolean, onDone: (Int) -> Unit) {
+        viewModelScope.launch {
+            val count = try {
+                withContext(Dispatchers.IO) {
+                    repo.restoreBackup(backup, replaceExisting)
+                }
+            } catch (_: Exception) {
+                -1
+            }
+            if (count >= 0) {
+                ReminderWorker.checkSoon(getApplication())
+                PeriodReminderWorker.checkSoon(getApplication())
+            }
+            onDone(count)
         }
     }
 }

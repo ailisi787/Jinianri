@@ -34,8 +34,10 @@ fun LiquidBottomBar(
         onTabSelected = onSelected,
         backdrop = backdrop,
         tabsCount = 3,
-        // 浅色主题（樱花粉、抹茶绿等）直接当选中色会看不清，压深一点
+        // 浅色主题（樱花粉、抹茶绿等）直接当选中色会看不清，压深一点；
+        // 应用固定采用暖纸浅色主题，底栏同步锁定浅色外观，避免系统深色模式下黑底黑字。
         accentColor = readableCategoryColor(MaterialTheme.colorScheme.primary),
+        isLightTheme = true,
         modifier = modifier,
     ) {
         BottomTabItem("首页", Icons.Filled.Home) { onSelected(0) }

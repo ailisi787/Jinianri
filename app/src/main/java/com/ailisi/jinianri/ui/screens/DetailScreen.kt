@@ -77,9 +77,49 @@ fun DetailScreen(
     var showDelete by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
+    val today by viewModel.today.collectAsState()
     val eventFlow = remember(eventId) { viewModel.observeEvent(eventId) }
     val event by eventFlow.collectAsState(initial = null)
-    val e = event ?: return
+    val e = event ?: run {
+        GlassBackdrop { _ ->
+            Scaffold(
+                containerColor = Color.Transparent,
+                topBar = {
+                    TopAppBar(
+                        title = {},
+                        navigationIcon = {
+                            IconButton(onClick = onBack) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "返回",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+                    )
+                },
+            ) { padding ->
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(padding),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            "这条记录不存在或已被删除",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        GlassPillButton(onClick = onBack, material = GlassButtonMaterial.Clear) {
+                            Text("返回列表", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
 
     // 经期条目走专用详情
     if (e.kind == EventEntity.KIND_PERIOD) {
@@ -94,6 +134,7 @@ fun DetailScreen(
         lunarMonth = e.lunarMonth,
         lunarDay = e.lunarDay,
         rule = e.rule,
+        today = today,
     )
     val category = categories.firstOrNull { it.id == e.categoryId }
     val color = category?.let { colorOf(it.color) } ?: MaterialTheme.colorScheme.primary
@@ -329,7 +370,7 @@ fun DetailScreen(
                                 type = "text/plain"
                                 putExtra(
                                     Intent.EXTRA_TEXT,
-                                    "【${e.title}】${labelOf(e, timing.daysUntil)}（目标日：${timing.nextDate.monthValue}月${timing.nextDate.dayOfMonth}日）",
+                                    "【${e.title}】${labelOf(e, timing.daysUntil, timing.daysSince)}（目标日：${timing.nextDate.monthValue}月${timing.nextDate.dayOfMonth}日）",
                                 )
                             }
                             context.startActivity(Intent.createChooser(share, "分享纪念日"))
@@ -414,8 +455,8 @@ private fun DetailRow(
     }
 }
 
-private fun labelOf(e: EventEntity, daysUntil: Long): String = when {
-    e.countUp -> "已过去的天数"
+private fun labelOf(e: EventEntity, daysUntil: Long, daysSince: Long): String = when {
+    e.countUp -> "已经过去 $daysSince 天"
     daysUntil == 0L -> "就是今天"
     daysUntil < 0 -> "已经过去 ${-daysUntil} 天"
     else -> "还有 $daysUntil 天"

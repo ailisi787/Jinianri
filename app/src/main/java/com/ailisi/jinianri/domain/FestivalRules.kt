@@ -117,6 +117,7 @@ object FestivalRules {
         val (month, weekday, nth) = nthSpec(spec) ?: return null
         val first = LocalDate.of(year, month, 1)
         val offset = (weekday.value - first.dayOfWeek.value + 7) % 7
-        return first.plusDays((offset + 7 * (nth - 1)).toLong())
+        val result = first.plusDays((offset + 7 * (nth - 1)).toLong())
+        return if (result.monthValue == month) result else null
     }
 }

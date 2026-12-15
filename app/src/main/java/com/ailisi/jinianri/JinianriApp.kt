@@ -34,7 +34,7 @@ class JinianriApp : Application() {
                 "健康提醒",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "经期预测提醒"
+                description = "周期与健康状态提醒"
             }
             manager.createNotificationChannel(periodChannel)
             val updateChannel = NotificationChannel(

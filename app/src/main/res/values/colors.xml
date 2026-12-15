@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 与 GlassBackdrop 底板（0xFFF7F6F3）一致：窗口先画的就是这个颜色，
-         回到前台/冷启动时不会先闪一帧别的底色 -->
-    <color name="window_background">#F7F6F3</color>
+    <!-- 与 AppPaper (0xFFFAF9F5) 一致，冷启动与回前台不再闪烁色差 -->
+    <color name="window_background">#FAF9F5</color>
 </resources>

@@ -1,6 +1,4 @@
-// Ported from Kyant0/AndroidLiquidGlass (tag 1.0.6, Apache-2.0)
-// https://github.com/Kyant0/AndroidLiquidGlass
-// Only the package name and theme colors were adapted; the effect logic is unchanged.
+// Ported from Kyant0/AndroidLiquidGlass (tag 1.0.6, Apache-2.0), chromatic ghosting & theme mismatch fixed.
 package com.ailisi.jinianri.ui.liquid
 
 import androidx.compose.animation.core.Animatable
@@ -15,26 +13,26 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.LayoutDirection
@@ -56,6 +54,7 @@ import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import com.kyant.shapes.Capsule
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.sign
@@ -68,15 +67,19 @@ fun LiquidBottomTabs(
     tabsCount: Int,
     accentColor: Color,
     modifier: Modifier = Modifier,
+    isLightTheme: Boolean = !isSystemInDarkTheme(),
     content: @Composable RowScope.() -> Unit
 ) {
-    val isLightTheme = !isSystemInDarkTheme()
     val containerColor =
         if (isLightTheme) AppPaper.copy(0.72f)
         else Color(0xFF1D1B18).copy(0.58f)
+    val dropletVeilColor =
+        if (isLightTheme) AppPaper.copy(0.92f)
+        else Color(0xFF1D1B18).copy(0.90f)
 
     val tabsBackdrop = rememberLayerBackdrop()
     val dropletBackdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop)
+    val haptics = LocalHapticFeedback.current
 
     BoxWithConstraints(
         modifier,
@@ -99,10 +102,7 @@ fun LiquidBottomTabs(
 
         val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
         val animationScope = rememberCoroutineScope()
-        // 不能用 selectedTabIndex 做 remember 的 key：它是 () -> Int 的函数对象，
-        // 父级每次重组都会传进来一个新实例，key 变化会让 remember 重新初始化，
-        // 于是 currentIndex 被重置、液滴归位动画重播 —— 回到前台时看到的就是这一下闪。
-        // 真正的同步交给下面的 LaunchedEffect 中的 snapshotFlow。
+        val latestSelectedTabIndex by rememberUpdatedState(selectedTabIndex)
         var currentIndex by remember { mutableIntStateOf(selectedTabIndex()) }
         val dampedDragAnimation = remember(animationScope) {
             DampedDragAnimation(
@@ -115,9 +115,11 @@ fun LiquidBottomTabs(
                 onDragStarted = {},
                 onDragStopped = {
                     val targetIndex = targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
+                    if (targetIndex != currentIndex) {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
                     currentIndex = targetIndex
                     animateToValue(targetIndex.toFloat())
-                    onTabSelected(targetIndex)
                     animationScope.launch {
                         offsetAnimation.animateTo(
                             0f,
@@ -136,27 +138,20 @@ fun LiquidBottomTabs(
                 }
             )
         }
-        // 同样不能用函数对象做 key（每次重组都是新实例，effect 会反复重启）。
-        // 这里只起一次，靠 snapshotFlow 持续观察外部选中的标签。
         LaunchedEffect(Unit) {
-            snapshotFlow { selectedTabIndex() }
+            snapshotFlow { latestSelectedTabIndex() }
                 .collectLatest { index ->
                     currentIndex = index
-                    dampedDragAnimation.animateToValue(index.toFloat())
                 }
         }
-
-        val interactiveHighlight = remember(animationScope) {
-            InteractiveHighlight(
-                animationScope = animationScope,
-                position = { size, offset ->
-                    Offset(
-                        if (isLtr) (dampedDragAnimation.value + 0.5f) * tabWidth + panelOffset
-                        else size.width - (dampedDragAnimation.value + 0.5f) * tabWidth + panelOffset,
-                        size.height / 2f
-                    )
+        LaunchedEffect(dampedDragAnimation) {
+            // drop(1) 避免从二级页面返回重挂载时触发无意义的初始弹跳动画
+            snapshotFlow { currentIndex }
+                .drop(1)
+                .collectLatest { index ->
+                    dampedDragAnimation.animateToValue(index.toFloat())
+                    onTabSelected(index)
                 }
-            )
         }
 
         Row(
@@ -186,7 +181,6 @@ fun LiquidBottomTabs(
                     },
                     onDrawSurface = { drawRect(containerColor) }
                 )
-                .then(interactiveHighlight.modifier)
                 .height(64f.dp)
                 .fillMaxWidth()
                 .padding(4f.dp),
@@ -194,23 +188,16 @@ fun LiquidBottomTabs(
             content = content
         )
 
-        // 双层录制（对应 bilalgursen/liquid-glass GlassLens 前/后层着色）：
-        // 隐藏的强调色版本只进 tabsBackdrop（与底栏完全对齐 64dp），由悬浮液滴采样并裁剪到胶囊内，避免重影；
-        // 先垫一层纸白半透底 veil（不吃 accent tint），让液滴掠过正文文字时不与选中图标/标题重叠串行。
+        // 双层录制：用高不透明纸白遮罩挡住底层灰墨文字与页面透色，并随 panelOffset 平移，避免边缘露缝重影。
         Box(
             Modifier
                 .clearAndSetSemantics {}
                 .alpha(0f)
-                .layerBackdrop(tabsBackdrop)
                 .graphicsLayer {
                     translationX = panelOffset
                 }
-                .drawBehind {
-                    drawRect(
-                        if (isLightTheme) AppPaper.copy(0.82f)
-                        else Color(0xFF1D1B18).copy(0.76f)
-                    )
-                }
+                .layerBackdrop(tabsBackdrop)
+                .drawBehind { drawRect(dropletVeilColor) }
                 .height(64f.dp)
                 .fillMaxWidth()
         ) {
@@ -234,51 +221,47 @@ fun LiquidBottomTabs(
                         if (isLtr) dampedDragAnimation.value * tabWidth + panelOffset
                         else size.width - (dampedDragAnimation.value + 1f) * tabWidth + panelOffset
                 }
-                .then(interactiveHighlight.gestureModifier)
                 .then(dampedDragAnimation.modifier)
                 .drawBackdrop(
                     backdrop = dropletBackdrop,
                     shape = { Capsule() },
                     effects = {
                         val progress = dampedDragAnimation.pressProgress
-                        // 静止时柔和低折射无色散（对应 physics.ts restRefraction），移动/按压时开启强折射与色散
+                        // 禁用前景高对比图文上的色散并控制透镜形变幅度，消除黄/黑双层重影
                         blur(0.2f.dp.toPx())
                         lens(
-                            lerp(4f, 20f, progress).dp.toPx(),
-                            lerp(5f, 24f, progress).dp.toPx(),
-                            chromaticAberration = progress > 0.05f
+                            lerp(3f, 8f, progress).dp.toPx(),
+                            lerp(4f, 10f, progress).dp.toPx(),
+                            chromaticAberration = false
                         )
                     },
                     highlight = {
                         val progress = dampedDragAnimation.pressProgress
-                        Highlight.Default.copy(alpha = lerp(0.46f, 0.92f, progress))
+                        Highlight.Default.copy(alpha = lerp(0.46f, 0.86f, progress))
                     },
                     shadow = {
                         val progress = dampedDragAnimation.pressProgress
                         Shadow(
-                            radius = lerp(10f, 18f, progress).dp,
-                            alpha = lerp(0.08f, 0.16f, progress),
+                            radius = lerp(10f, 16f, progress).dp,
+                            alpha = lerp(0.08f, 0.14f, progress),
                         )
                     },
                     innerShadow = {
                         val progress = dampedDragAnimation.pressProgress
                         InnerShadow(
                             radius = 6f.dp,
-                            alpha = lerp(0.05f, 0.12f, progress)
+                            alpha = lerp(0.04f, 0.09f, progress)
                         )
                     },
                     layerBlock = {
                         val progress = dampedDragAnimation.pressProgress
-                        scaleX = lerp(1f, 1.06f, progress)
-                        scaleY = lerp(1f, 1.14f, progress)
-                        val velocity = dampedDragAnimation.velocity / 10f
-                        scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
-                        scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
+                        scaleX = lerp(1f, 1.04f, progress)
+                        scaleY = lerp(1f, 1.07f, progress)
                     },
                     onDrawSurface = {
                         val progress = dampedDragAnimation.pressProgress
                         drawRect(
-                            if (isLightTheme) AppPaper.copy(alpha = lerp(0.09f, 0.03f, progress))
+                            if (isLightTheme) AppPaper.copy(alpha = lerp(0.08f, 0.03f, progress))
                             else Color(0xFF282828).copy(alpha = lerp(0.12f, 0.05f, progress))
                         )
                     }

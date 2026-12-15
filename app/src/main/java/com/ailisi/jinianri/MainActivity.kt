@@ -7,7 +7,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -15,10 +17,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -89,7 +93,11 @@ object CategoriesRoute
 object HolidayImportRoute
 
 @Serializable
-data class EditorRoute(val eventId: Long = -1L, val presetCategoryId: Long = -1L)
+data class EditorRoute(
+    val eventId: Long = -1L,
+    val presetCategoryId: Long = -1L,
+    val presetEpochDay: Long = -1L,
+)
 
 @Serializable
 data class DetailRoute(val eventId: Long)
@@ -120,9 +128,11 @@ private fun JinianriNav(
         }
     }
 
+    var initialHandled by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(initialEventId) {
-        if (initialEventId > 0) {
-            navController.navigate(DetailRoute(initialEventId))
+        if (initialEventId > 0 && !initialHandled) {
+            initialHandled = true
+            navController.navigate(DetailRoute(initialEventId)) { launchSingleTop = true }
         }
     }
 
@@ -161,11 +171,13 @@ private fun JinianriNav(
         }
     }
 
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(bottomBackdrop)
+                .then(if (tabIndex != null) Modifier.layerBackdrop(bottomBackdrop) else Modifier)
         ) {
             NavHost(navController = navController, startDestination = HomeRoute) {
                 composable<HomeRoute> {
@@ -179,14 +191,19 @@ private fun JinianriNav(
                     LunarScreen(
                         viewModel = viewModel,
                         onOpenEvent = { id -> navController.navigate(DetailRoute(id)) { launchSingleTop = true } },
-                        onOpenHolidayImport = { navController.navigate(HolidayImportRoute) },
+                        onOpenHolidayImport = { navController.navigate(HolidayImportRoute) { launchSingleTop = true } },
+                        onAddEventOnDate = { date ->
+                            navController.navigate(EditorRoute(presetEpochDay = date.toEpochDay())) {
+                                launchSingleTop = true
+                            }
+                        },
                     )
                 }
                 composable<MeRoute> {
                     MeScreen(
                         viewModel = viewModel,
-                        onOpenCategories = { navController.navigate(CategoriesRoute) },
-                        onOpenHolidayImport = { navController.navigate(HolidayImportRoute) },
+                        onOpenCategories = { navController.navigate(CategoriesRoute) { launchSingleTop = true } },
+                        onOpenHolidayImport = { navController.navigate(HolidayImportRoute) { launchSingleTop = true } },
                     )
                 }
                 composable<CategoriesRoute> {
@@ -207,11 +224,13 @@ private fun JinianriNav(
                         viewModel = viewModel,
                         eventId = route.eventId,
                         presetCategoryId = route.presetCategoryId.takeIf { it > 0 },
+                        presetEpochDay = route.presetEpochDay,
                         onBack = { navController.popBackStack() },
                         onSaved = { id ->
                             navController.popBackStack()
-                            if (id > 0) {
-                                navController.navigate(DetailRoute(id))
+                            // 编辑既有事件时上一页就是监听 Room 的详情页，不再重复压入第二个 DetailRoute
+                            if (route.eventId <= 0 && id > 0) {
+                                navController.navigate(DetailRoute(id)) { launchSingleTop = true }
                             }
                         },
                     )
@@ -222,13 +241,13 @@ private fun JinianriNav(
                         viewModel = viewModel,
                         eventId = route.eventId,
                         onBack = { navController.popBackStack() },
-                        onEdit = { id -> navController.navigate(EditorRoute(id)) },
+                        onEdit = { id -> navController.navigate(EditorRoute(id)) { launchSingleTop = true } },
                     )
                 }
             }
         }
-        // 仅在三个主标签页显示底栏；编辑/详情/分类页隐藏
-        if (tabIndex != null) {
+        // 仅在三个主标签页且软键盘未弹出时显示底栏
+        if (tabIndex != null && !imeVisible) {
             LiquidBottomBar(
                 backdrop = bottomBackdrop,
                 selectedIndex = { activeTabIndex },

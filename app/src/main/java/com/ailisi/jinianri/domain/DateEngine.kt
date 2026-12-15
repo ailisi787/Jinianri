@@ -2,9 +2,9 @@ package com.ailisi.jinianri.domain
 
 import com.nlf.calendar.Lunar
 import com.nlf.calendar.LunarMonth
+import com.nlf.calendar.Solar
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 /**
@@ -105,8 +105,8 @@ object DateEngine {
         if (lm == lunarMonth) {
             val maxDay = lunarMonthDayCount(ly, lunarMonth)
             if (ld == lunarDay.coerceAtMost(maxDay)) return true
-        } else if (lunarMonth < 0 && lm == -lunarMonth) {
-            // 该年没有这个闰月（或该天为普通月）：回退到普通月
+        } else if (lunarMonth < 0 && lm == -lunarMonth && LunarMonth.fromYm(ly, lunarMonth) == null) {
+            // 仅在当年确实没有该闰月时回退到普通月；有闰月时只落在闰月当天，避免在同一个公历月重复触发
             val maxDay = lunarMonthDayCount(ly, lm)
             if (ld == lunarDay.coerceAtMost(maxDay)) return true
         }
@@ -121,7 +121,7 @@ object DateEngine {
 
     /** 农历每年重复的下一次发生日（含今天） */
     fun nextLunarOccurrence(lunarMonth: Int, lunarDay: Int, today: LocalDate): LocalDate {
-        val todayLunarYear = Lunar.fromDate(today.toDate()).year
+        val todayLunarYear = lunarFromSolar(today).year
         // 最多往后找 5 年（闰月等边界足够）
         for (year in todayLunarYear..todayLunarYear + 5) {
             val date = lunarDateInYear(year, lunarMonth, lunarDay) ?: continue
@@ -167,7 +167,7 @@ object DateEngine {
 
     /** 某个公历日对应的农历描述，如「二〇二六年八月初一」 */
     fun lunarTextOf(date: LocalDate): String =
-        Lunar.fromDate(date.toDate()).toString()
+        lunarFromSolar(date).toString()
 
     /** 农历日期（月/日）的展示文本，不依赖具体年份 */
     fun lunarMonthDayText(lunarMonth: Int, lunarDay: Int, refYear: Int): String {
@@ -191,6 +191,8 @@ object DateEngine {
         return names.getOrElse(m - 1) { "${m}月" }
     }
 
+    fun lunarDayText(day: Int): String = chineseDayName(day)
+
     private fun chineseDayName(day: Int): String {
         val names = listOf(
             "初一", "初二", "初三", "初四", "初五", "初六", "初七", "初八", "初九", "初十",
@@ -201,14 +203,14 @@ object DateEngine {
     }
 
     /** 生肖，如「马」 */
-    fun zodiacOf(date: LocalDate): String = Lunar.fromDate(date.toDate()).yearShengXiao
+    fun zodiacOf(date: LocalDate): String = lunarFromSolar(date).yearShengXiao
 
     /** 干支年，如「丙午」 */
-    fun ganZhiOf(date: LocalDate): String = Lunar.fromDate(date.toDate()).yearInGanZhi
+    fun ganZhiOf(date: LocalDate): String = lunarFromSolar(date).yearInGanZhi
 
     /** 公历 -> 农历：返回 (农历年, 农历月(闰为负), 农历日) */
     fun toLunar(date: LocalDate): Triple<Int, Int, Int> {
-        val lunar = Lunar.fromDate(date.toDate())
+        val lunar = lunarFromSolar(date)
         return Triple(lunar.year, lunar.month, lunar.day)
     }
 
@@ -232,9 +234,9 @@ object DateEngine {
     /** 今天的公历日 */
     fun today(): LocalDate = LocalDate.now()
 
-    // java.util.Date 转换
-    private fun LocalDate.toDate(): java.util.Date =
-        java.util.Date.from(atStartOfDay(ZoneId.systemDefault()).toInstant())
+    /** 直接按公历年月日构造农历对象，避免 Solar(Date) 内置 GMT+8 导致 UTC+9 等东侧时区整体偏早一天 */
+    private fun lunarFromSolar(date: LocalDate): Lunar =
+        Solar.fromYmd(date.year, date.monthValue, date.dayOfMonth).lunar
 
     private fun com.nlf.calendar.Solar.toLocalDate(): LocalDate =
         LocalDate.of(year, month, day)

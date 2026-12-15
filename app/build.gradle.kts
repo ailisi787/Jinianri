@@ -14,8 +14,8 @@ android {
         applicationId = "com.ailisi.jinianri"
         minSdk = 25
         targetSdk = 36
-        versionCode = 13
-        versionName = "1.12"
+        versionCode = 14
+        versionName = "1.13"
     }
 
     buildTypes {
@@ -42,7 +42,13 @@ android {
 
     packaging {
         resources {
-            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += setOf(
+                "/META-INF/{AL2.0,LGPL2.1}",
+                "/META-INF/androidx/**/LICENSE.txt",
+                "/META-INF/*.version",
+                "/META-INF/version-control-info.textproto",
+                "DebugProbesKt.bin",
+            )
         }
     }
 }

@@ -93,7 +93,7 @@ fun LiquidGlassBox(
                         lens(
                             lensStrength.toPx(),
                             lensStrength.toPx(),
-                            chromaticAberration = true
+                            chromaticAberration = false
                         )
                     },
                     highlight = {
@@ -168,11 +168,11 @@ fun CardSurface(
                     effects = {
                         val lift = liftValue().coerceIn(0f, 1f)
                         vibrancy()
-                        blur(lerp(6f, 2f, lift).dp.toPx())
+                        blur(lerp(6f, 3.5f, lift).dp.toPx())
                         lens(
-                            lerp(16f, 26f, lift).dp.toPx(),
-                            lerp(16f, 28f, lift).dp.toPx(),
-                            chromaticAberration = lift > 0.08f
+                            lerp(8f, 14f, lift).dp.toPx(),
+                            lerp(10f, 16f, lift).dp.toPx(),
+                            chromaticAberration = false
                         )
                     },
                     highlight = {
@@ -195,7 +195,7 @@ fun CardSurface(
                     },
                     onDrawSurface = {
                         val lift = liftValue().coerceIn(0f, 1f)
-                        drawRect(AppCard.copy(alpha = lerp(0.84f, 0.34f, lift)))
+                        drawRect(AppCard.copy(alpha = lerp(0.92f, 0.72f, lift)))
                     }
                 )
                 .clip(shape)

@@ -43,6 +43,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,11 +84,14 @@ fun LunarScreen(
     viewModel: MainViewModel,
     onOpenEvent: (Long) -> Unit,
     onOpenHolidayImport: () -> Unit,
+    onAddEventOnDate: (LocalDate) -> Unit = {},
 ) {
     val today by viewModel.today.collectAsState()
-    var shownMonth by remember { mutableStateOf(YearMonth.from(today)) }
+    var shownMonthText by rememberSaveable { mutableStateOf(YearMonth.from(today).toString()) }
+    val shownMonth = remember(shownMonthText) { YearMonth.parse(shownMonthText) }
+    var setShownMonth: (YearMonth) -> Unit = { shownMonthText = it.toString() }
     // 选中的日期（同一天再点取消）；切换月份时重置
-    var selectedDay by remember(shownMonth) { mutableStateOf<Int?>(null) }
+    var selectedDay by rememberSaveable(shownMonthText) { mutableStateOf<Int?>(null) }
 
     val cards by viewModel.filteredCards.collectAsState()
     val categories by viewModel.categories.collectAsState()
@@ -271,7 +275,7 @@ fun LunarScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                IconButton(onClick = { shownMonth = shownMonth.minusMonths(1) }) {
+                                IconButton(onClick = { setShownMonth(shownMonth.minusMonths(1)) }) {
                                     Icon(
                                         Icons.Filled.ChevronLeft,
                                         contentDescription = "上个月",
@@ -298,20 +302,20 @@ fun LunarScreen(
                                                 0.8.dp, MaterialTheme.colorScheme.outlineVariant
                                             ),
                                             onClick = {
-                                                shownMonth = YearMonth.from(today)
+                                                setShownMonth(YearMonth.from(today))
                                                 selectedDay = today.dayOfMonth
                                             },
                                         ) {
                                             Text(
                                                 "回到今天",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.primary,
+                                                color = readableCategoryColor(MaterialTheme.colorScheme.primary),
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                             )
                                         }
                                     }
                                 }
-                                IconButton(onClick = { shownMonth = shownMonth.plusMonths(1) }) {
+                                IconButton(onClick = { setShownMonth(shownMonth.plusMonths(1)) }) {
                                     Icon(
                                         Icons.Filled.ChevronRight,
                                         contentDescription = "下个月",
@@ -351,7 +355,7 @@ fun LunarScreen(
                                     Text(
                                         "导入节日",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary,
+                                        color = readableCategoryColor(MaterialTheme.colorScheme.primary),
                                     )
                                 }
                             },
@@ -421,9 +425,22 @@ fun LunarScreen(
                                         else -> "已过去 ${-days} 天"
                                     },
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = readableCategoryColor(MaterialTheme.colorScheme.primary),
                                 )
                                 Spacer(Modifier.width(8.dp))
+                                Surface(
+                                    onClick = { onAddEventOnDate(selectedDate) },
+                                    shape = RoundedCornerShape(4.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                                ) {
+                                    Text(
+                                        "+ 记一笔",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    )
+                                }
+                                Spacer(Modifier.width(4.dp))
                                 IconButton(
                                     onClick = { selectedDay = null },
                                     modifier = Modifier.size(26.dp),
@@ -457,7 +474,7 @@ fun LunarScreen(
                                     Text(
                                         "显示全月",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary,
+                                        color = readableCategoryColor(MaterialTheme.colorScheme.primary),
                                     )
                                 }
                             }
@@ -637,7 +654,7 @@ private fun MonthEventRow(
             Text(
                 daysTextOf(card),
                 style = MaterialTheme.typography.labelMedium,
-                color = if (card.isToday) MaterialTheme.colorScheme.primary
+                color = if (card.isToday) readableCategoryColor(MaterialTheme.colorScheme.primary)
                 else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -672,7 +689,7 @@ private fun WeekHeader() {
                 day,
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.labelSmall,
-                color = if (isWeekend) MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                color = if (isWeekend) readableCategoryColor(MaterialTheme.colorScheme.primary).copy(alpha = 0.85f)
                 else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
@@ -718,7 +735,7 @@ private fun MonthGrid(
                     // 这一天是否在放假区间内（连着几天都在，就是「连休」的直观呈现）
                     val offName = if (inMonth) offDays[dayNumber] else null
                     val themeAccent = MaterialTheme.colorScheme.primary
-                    val accentColor = remember(dayEvents, themeAccent) {
+                    val accentColor = remember(dayEvents, categories, themeAccent) {
                         dayEvents.firstOrNull()?.let { card ->
                             categories.firstOrNull { it.id == card.event.categoryId }
                                 ?.let { colorOf(it.color) }
@@ -794,7 +811,7 @@ private fun MonthGrid(
                                     lineHeight = 12.sp,
                                     fontWeight = if (isToday || isSelected) FontWeight.Bold else FontWeight.Normal,
                                     color = when {
-                                        isToday || isSelected -> MaterialTheme.colorScheme.primary
+                                        isToday || isSelected -> readableCategoryColor(MaterialTheme.colorScheme.primary)
                                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                                     },
                                 )

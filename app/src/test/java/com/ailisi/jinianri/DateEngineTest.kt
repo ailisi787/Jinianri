@@ -262,4 +262,64 @@ class DateEngineTest {
             )
         )
     }
+
+    @Test
+    fun `闰月事件在有该闰月的年份只落到闰月而不重复落到普通月`() {
+        // 2025 农历年包含闰六月：正六月十五 = 2025-07-09，闰六月十五 = 2025-08-08
+        val epoch = LocalDate.of(2025, 8, 8).toEpochDay()
+        assertFalse(
+            DateEngine.occursOn(
+                dateEpochDay = epoch,
+                repeatYearly = true,
+                isLunar = true,
+                lunarMonth = -6,
+                lunarDay = 15,
+                date = LocalDate.of(2025, 7, 9),
+            )
+        )
+        assertTrue(
+            DateEngine.occursOn(
+                dateEpochDay = epoch,
+                repeatYearly = true,
+                isLunar = true,
+                lunarMonth = -6,
+                lunarDay = 15,
+                date = LocalDate.of(2025, 8, 8),
+            )
+        )
+        // 2026 年没有闰六月：回退到正六月十五（2026-07-28）
+        assertTrue(
+            DateEngine.occursOn(
+                dateEpochDay = epoch,
+                repeatYearly = true,
+                isLunar = true,
+                lunarMonth = -6,
+                lunarDay = 15,
+                date = LocalDate.of(2026, 7, 28),
+            )
+        )
+    }
+
+    @Test
+    fun `东九区时区下农历换算不会偏移前一天`() {
+        val prev = java.util.TimeZone.getDefault()
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Tokyo"))
+            val (ly, lm, ld) = DateEngine.toLunar(LocalDate.of(2026, 2, 17))
+            assertEquals(2026, ly)
+            assertEquals(1, lm)
+            assertEquals(1, ld)
+        } finally {
+            java.util.TimeZone.setDefault(prev)
+        }
+    }
+
+    @Test
+    fun `农历日文案规范格式化`() {
+        assertEquals("初一", DateEngine.lunarDayText(1))
+        assertEquals("十五", DateEngine.lunarDayText(15))
+        assertEquals("二十", DateEngine.lunarDayText(20))
+        assertEquals("廿五", DateEngine.lunarDayText(25))
+        assertEquals("三十", DateEngine.lunarDayText(30))
+    }
 }

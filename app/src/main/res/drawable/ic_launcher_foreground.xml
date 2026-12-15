@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 纪念日暖纸陶土风自适应前景：手账纪念页 + 陶土星芒 + 墨色爱心徽章 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.82"
+        android:scaleY="0.82"
+        android:translateX="0.5"
+        android:translateY="1.0">
+
+        <!-- 后层错位纸页，营造手账纪念本层次感 -->
+        <path
+            android:fillColor="#52FBF7F0"
+            android:pathData="M31,30.5h42a7.5,7.5 0 0 1 7.5,7.5v36a7.5,7.5 0 0 1 -7.5,7.5h-42a7.5,7.5 0 0 1 -7.5,-7.5v-36a7.5,7.5 0 0 1 7.5,-7.5z" />
+
+        <!-- 主卡柔和投影 -->
+        <path
+            android:fillColor="#362D1108"
+            android:pathData="M33.5,26.5h37a8.5,8.5 0 0 1 8.5,8.5v36a8.5,8.5 0 0 1 -8.5,8.5h-37a8.5,8.5 0 0 1 -8.5,-8.5v-36a8.5,8.5 0 0 1 8.5,-8.5z" />
+
+        <!-- 暖白纸面卡片 [25..79] x [25..78] -->
+        <path android:pathData="M33.5,25h37a8.5,8.5 0 0 1 8.5,8.5v36a8.5,8.5 0 0 1 -8.5,8.5h-37a8.5,8.5 0 0 1 -8.5,-8.5v-36a8.5,8.5 0 0 1 8.5,-8.5z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="75"
+                    android:endY="78"
+                    android:startX="26"
+                    android:startY="25"
+                    android:type="linear">
+                    <item
+                        android:color="#FFFFFB"
+                        android:offset="0.0" />
+                    <item
+                        android:color="#F4EDE2"
+                        android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- 卡片顶端淡陶色表头条 -->
+        <path
+            android:fillColor="#EED4C8"
+            android:pathData="M33.5,25h37a8.5,8.5 0 0 1 8.5,8.5v5.5h-54v-5.5a8.5,8.5 0 0 1 8.5,-8.5z" />
+
+        <!-- 表头底部分割发丝线 -->
+        <path
+            android:fillColor="#DEC4B8"
+            android:pathData="M25,39h54v0.8h-54z" />
+
+        <!-- 卡片边缘玻璃高光描边 -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M33.5,25.4h37a8.1,8.1 0 0 1 8.1,8.1v35.2a8.1,8.1 0 0 1 -8.1,8.1h-37a8.1,8.1 0 0 1 -8.1,-8.1v-35.2a8.1,8.1 0 0 1 8.1,-8.1z"
+            android:strokeColor="#CCFFFFFF"
+            android:strokeWidth="0.85" />
+
+        <!-- 顶部装订环柱（围绕 x=52 对称：38 与 66） -->
+        <path
+            android:fillColor="#3A2118"
+            android:pathData="M38,20.2h0a2.2,2.2 0 0 1 2.2,2.2v4.8a2.2,2.2 0 0 1 -2.2,2.2h0a2.2,2.2 0 0 1 -2.2,-2.2v-4.8a2.2,2.2 0 0 1 2.2,-2.2z" />
+        <path
+            android:fillColor="#3A2118"
+            android:pathData="M66,20.2h0a2.2,2.2 0 0 1 2.2,2.2v4.8a2.2,2.2 0 0 1 -2.2,2.2h0a2.2,2.2 0 0 1 -2.2,-2.2v-4.8a2.2,2.2 0 0 1 2.2,-2.2z" />
+        <path
+            android:fillColor="#70FFFFFF"
+            android:pathData="M37,21.5h2v1.6h-2zM65,21.5h2v1.6h-2z" />
+
+        <!-- 品牌核心：ClayMark 十二道陶土色星芒（中心 51.5, 57.5，长短错落） -->
+        <path
+            android:pathData="M53.3,57.5 L62.2,57.5
+                              M53.1,58.4 L59.4,62.0
+                              M52.4,59.1 L56.8,66.7
+                              M51.5,59.3 L51.5,69.5
+                              M50.6,59.1 L46.6,66.0
+                              M49.9,58.4 L42.9,62.5
+                              M49.7,57.5 L40.6,57.5
+                              M49.9,56.6 L43.9,53.1
+                              M50.6,55.9 L46.0,48.0
+                              M51.5,55.7 L51.5,46.6
+                              M52.4,55.9 L56.6,48.6
+                              M53.1,56.6 L59.1,53.1"
+            android:strokeColor="#CC785C"
+            android:strokeLineCap="round"
+            android:strokeWidth="2.25" />
+
+        <!-- 纸面右侧与底部极淡装饰刻线（呼应纪念页排版） -->
+        <path
+            android:fillColor="#E3D9C8"
+            android:pathData="M30,45.2h12v1.1h-12zM62,45.2h11v1.1h-11z" />
+
+        <!-- 右下角悬浮墨色纪念徽章（内嵌暖陶红粉爱心，圆心 71.5, 69.5） -->
+        <path
+            android:fillColor="#38251008"
+            android:pathData="M71.5,59.5a11.5,11.5 0 1,0 0,23a11.5,11.5 0 1,0 0,-23z" />
+        <path
+            android:fillColor="#FFFDF9"
+            android:pathData="M71.5,58a11.5,11.5 0 1,0 0,23a11.5,11.5 0 1,0 0,-23z" />
+        <path android:pathData="M71.5,60a9.5,9.5 0 1,0 0,19a9.5,9.5 0 1,0 0,-19z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="78.5"
+                    android:endY="77"
+                    android:startX="64.5"
+                    android:startY="62"
+                    android:type="linear">
+                    <item
+                        android:color="#302926"
+                        android:offset="0.0" />
+                    <item
+                        android:color="#161412"
+                        android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <!-- 徽章内暖珊瑚粉小心形 -->
+        <path android:pathData="M71.5,74.8 C71.5,74.8 66.0,71.2 66.0,67.6 C66.0,65.7 67.5,64.3 69.3,64.3 C70.4,64.3 71.2,64.8 71.5,65.5 C71.8,64.8 72.6,64.3 73.7,64.3 C75.5,64.3 77.0,65.7 77.0,67.6 C77.0,71.2 71.5,74.8 71.5,74.8 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="75.5"
+                    android:endY="74.5"
+                    android:startX="67.5"
+                    android:startY="64.5"
+                    android:type="linear">
+                    <item
+                        android:color="#F4A084"
+                        android:offset="0.0" />
+                    <item
+                        android:color="#DF6E56"
+                        android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+</vector>

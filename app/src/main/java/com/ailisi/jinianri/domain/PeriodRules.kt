@@ -63,7 +63,7 @@ object PeriodRules {
         val newEnd = end?.toEpochDay() ?: maxOf(start.toEpochDay(), today.toEpochDay())
         val overlapped = others.any { cycle ->
             val otherStart = cycle.startEpochDay
-            val otherEnd = cycle.endEpochDay ?: today.toEpochDay()
+            val otherEnd = cycle.endEpochDay ?: maxOf(cycle.startEpochDay, today.toEpochDay())
             newStart <= otherEnd && otherStart <= newEnd
         }
         if (overlapped) return "与已有的经期记录重叠"

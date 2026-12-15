@@ -6,6 +6,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -36,10 +38,12 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Celebration
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -67,6 +71,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.ailisi.jinianri.BuildConfig
+import com.ailisi.jinianri.data.JinianriBackup
 import com.ailisi.jinianri.domain.AppUpdate
 import com.ailisi.jinianri.domain.UpdateChecker
 import com.ailisi.jinianri.domain.festivalCount
@@ -78,6 +83,7 @@ import com.ailisi.jinianri.ui.components.Kicker
 import com.ailisi.jinianri.ui.components.Rule
 import com.ailisi.jinianri.ui.components.ScreenMasthead
 import com.ailisi.jinianri.ui.components.StatDivider
+import com.ailisi.jinianri.ui.components.readableCategoryColor
 import com.ailisi.jinianri.ui.liquid.GlassAlertDialog
 import com.ailisi.jinianri.ui.liquid.GlassButtonMaterial
 import com.ailisi.jinianri.ui.liquid.GlassDialogSurface
@@ -102,9 +108,44 @@ fun MeScreen(
 
     // 权限状态要在回到前台时重读：否则用户刚授权，「已开启/未开启」徽标还停在旧状态
     var hasNotificationPermission by remember { mutableStateOf(checkNotificationPermission(context)) }
+    var askedPermissionOnce by remember { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { granted -> hasNotificationPermission = granted }
+    ) { granted ->
+        hasNotificationPermission = granted
+        if (!granted && askedPermissionOnce) {
+            openNotificationSettings(context)
+        }
+        askedPermissionOnce = true
+    }
+    var pendingRestore by remember { mutableStateOf<JinianriBackup?>(null) }
+    var restoring by remember { mutableStateOf(false) }
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            viewModel.exportBackupToUri(uri) { ok ->
+                Toast.makeText(
+                    context,
+                    if (ok) "本机备份导出成功" else "导出失败，请换一个目录重试",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.readBackupFromUri(uri) { backup ->
+                if (backup == null) {
+                    Toast.makeText(context, "无法读取该备份文件", Toast.LENGTH_SHORT).show()
+                } else {
+                    pendingRestore = backup
+                }
+            }
+        }
+    }
     LifecycleResumeEffect(Unit) {
         hasNotificationPermission = checkNotificationPermission(context)
         onPauseOrDispose { }
@@ -267,10 +308,17 @@ fun MeScreen(
                             SettingsRow(
                                 icon = Icons.Filled.Notifications,
                                 title = "通知提醒",
-                                subtitle = if (hasNotificationPermission) "已开启，纪念日当天会收到提醒" else "未授权通知，点击立即开启",
+                                subtitle = if (hasNotificationPermission) "已开启，点击可前往系统通知设置管理" else "未授权通知，点击立即开启",
                                 onClick = {
                                     if (Build.VERSION.SDK_INT >= 33 && !hasNotificationPermission) {
-                                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        if (!askedPermissionOnce) {
+                                            askedPermissionOnce = true
+                                            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        } else {
+                                            openNotificationSettings(context)
+                                        }
+                                    } else {
+                                        openNotificationSettings(context)
                                     }
                                 },
                                 trailing = {
@@ -278,7 +326,7 @@ fun MeScreen(
                                         if (hasNotificationPermission) "已开启" else "未开启",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (hasNotificationPermission) {
-                                            MaterialTheme.colorScheme.primary
+                                            readableCategoryColor(MaterialTheme.colorScheme.primary)
                                         } else {
                                             MaterialTheme.colorScheme.error
                                         },
@@ -289,7 +337,49 @@ fun MeScreen(
                     }
                 }
 
-                // 3. 关于与隐私分组卡片
+                // 3. 本地数据备份分组卡片
+                Column {
+                    Rule()
+                    Spacer(Modifier.height(12.dp))
+                    Kicker(
+                        "本机备份",
+                        modifier = Modifier.padding(start = 2.dp, bottom = 9.dp),
+                    )
+                    CardSurface(
+                        shape = RoundedCornerShape(3.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column {
+                            SettingsRow(
+                                icon = Icons.Filled.Download,
+                                title = "导出本机备份",
+                                subtitle = "生成 JSON 备份文件保存到本机（含纪念日、分类与经期记录）",
+                                onClick = {
+                                    val today = java.time.LocalDate.now()
+                                    val name = "纪念日备份-${today.year}%02d%02d.json".format(
+                                        today.monthValue, today.dayOfMonth
+                                    )
+                                    exportBackupLauncher.launch(name)
+                                },
+                            )
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 49.dp),
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            )
+                            SettingsRow(
+                                icon = Icons.Filled.UploadFile,
+                                title = "从备份恢复",
+                                subtitle = "读取导出的 JSON 文件（支持合并追加或覆盖还原）",
+                                onClick = {
+                                    importBackupLauncher.launch(arrayOf("application/json", "text/plain"))
+                                },
+                            )
+                        }
+                    }
+                }
+
+                // 4. 关于与隐私分组卡片
                 Column {
                     Rule()
                     Spacer(Modifier.height(12.dp))
@@ -327,7 +417,7 @@ fun MeScreen(
                                     Text(
                                         "检查更新",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary,
+                                        color = readableCategoryColor(MaterialTheme.colorScheme.primary),
                                     )
                                 },
                             )
@@ -405,6 +495,83 @@ fun MeScreen(
                 }
             } else null,
         )
+    }
+
+    pendingRestore?.let { backup ->
+        GlassAlertDialog(
+            onDismissRequest = { if (!restoring) pendingRestore = null },
+            title = {
+                Text(
+                    "恢复本机备份",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            },
+            text = {
+                val periodText = if (backup.periodCycles.isNotEmpty()) "及 ${backup.periodCycles.size} 条周期记录" else ""
+                Text(
+                    "检测到备份内含 ${backup.categories.size} 个分类、${backup.events.size} 条纪念日" +
+                        periodText +
+                        "。\n\n请选择「合并导入」（安全追加）或「覆盖恢复」（先清空现有记录再写入）。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        enabled = !restoring,
+                        onClick = {
+                            restoring = true
+                            viewModel.restoreBackup(backup, replaceExisting = true) { count ->
+                                restoring = false
+                                pendingRestore = null
+                                Toast.makeText(
+                                    context,
+                                    if (count >= 0) "已覆盖恢复 $count 条事件" else "恢复失败，请重试",
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        },
+                    ) {
+                        Text("覆盖恢复", color = MaterialTheme.colorScheme.error)
+                    }
+                    GlassPillButton(
+                        enabled = !restoring,
+                        onClick = {
+                            restoring = true
+                            viewModel.restoreBackup(backup, replaceExisting = false) { count ->
+                                restoring = false
+                                pendingRestore = null
+                                Toast.makeText(
+                                    context,
+                                    if (count >= 0) "已合并导入 $count 条新事件" else "恢复失败，请重试",
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        },
+                        material = GlassButtonMaterial.Tinted,
+                    ) {
+                        Text(if (restoring) "恢复中…" else "合并导入", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(enabled = !restoring, onClick = { pendingRestore = null }) { Text("取消") }
+            },
+        )
+    }
+}
+
+private fun openNotificationSettings(context: Context) {
+    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { context.startActivity(intent) }.onFailure {
+        val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(fallback) }
     }
 }
 

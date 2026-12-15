@@ -37,11 +37,13 @@ class UpdateCheckWorker(
     override suspend fun doWork(): Result {
         val prefs = applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
-        val lastCheck = prefs.getLong(KEY_LAST_CHECK, 0L)
-        if (now - lastCheck < MIN_CHECK_INTERVAL_MS) return Result.success()
+        synchronized(CHECK_LOCK) {
+            val lastCheck = prefs.getLong(KEY_LAST_CHECK, 0L)
+            if (now - lastCheck < MIN_CHECK_INTERVAL_MS) return Result.success()
+            prefs.edit().putLong(KEY_LAST_CHECK, now).apply()
+        }
 
         val update = UpdateChecker.latest() ?: return Result.success()
-        prefs.edit().putLong(KEY_LAST_CHECK, now).apply()
 
         if (!UpdateChecker.isNewer(update.versionName, BuildConfig.VERSION_NAME)) {
             return Result.success()
@@ -63,7 +65,7 @@ class UpdateCheckWorker(
         if (!manager.areNotificationsEnabled()) return false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = context.getSystemService(NotificationManager::class.java)
-                .getNotificationChannel(JinianriApp.UPDATE_CHANNEL_ID)
+                ?.getNotificationChannel(JinianriApp.UPDATE_CHANNEL_ID)
             if (channel == null || channel.importance == NotificationManager.IMPORTANCE_NONE) {
                 return false
             }
@@ -107,6 +109,7 @@ class UpdateCheckWorker(
         private const val NOTIFICATION_ID = 9001
         private const val WORK_NAME = "jinianri_update_check"
         private const val ONE_TIME_WORK_NAME = "jinianri_update_check_now"
+        private val CHECK_LOCK = Any()
 
         fun schedule(context: Context) {
             val constraints = Constraints.Builder()
@@ -120,7 +123,7 @@ class UpdateCheckWorker(
                 .build()
             manager.enqueueUniquePeriodicWork(
                 WORK_NAME,
-                ExistingPeriodicWorkPolicy.UPDATE,
+                ExistingPeriodicWorkPolicy.KEEP,
                 periodic,
             )
 

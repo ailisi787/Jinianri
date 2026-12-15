@@ -21,10 +21,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -141,6 +144,8 @@ fun HomeScreen(
     val query by viewModel.searchQuery.collectAsState()
     val selected by viewModel.selectedCategoryId.collectAsState()
     val cardMode by viewModel.cardMode.collectAsState()
+    val hasCustomSort by viewModel.hasCustomSortOrder.collectAsState()
+    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     // 跟随应用回到前台刷新，跨过午夜后不会还显示昨天的日期
     val today by viewModel.today.collectAsState()
@@ -187,13 +192,15 @@ fun HomeScreen(
             // 这里把 Scaffold 的默认 insets 关掉：它会在回到前台时因系统栏 insets
             // 重新分发而跳动一次，整屏内容跟着重排，看起来就是闪一下。
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            floatingActionButton = {
-                GlassFab(
-                    onClick = onAddEvent,
-                    backdrop = dragBackdrop,
-                    modifier = Modifier.padding(bottom = 88.dp, end = 4.dp),
-                )
-            },
+                floatingActionButton = {
+                    GlassFab(
+                        onClick = onAddEvent,
+                        backdrop = dragBackdrop,
+                        modifier = Modifier
+                            .navigationBarsPadding()
+                            .padding(bottom = 86.dp, end = 4.dp),
+                    )
+                },
         ) { padding ->
             Column(
                 modifier = Modifier
@@ -270,7 +277,9 @@ fun HomeScreen(
                 CategoryChipsRow(
                     categories = categories,
                     selectedId = selected,
+                    hasCustomSort = hasCustomSort,
                     onSelect = viewModel::selectCategory,
+                    onResetSort = viewModel::resetCustomSortOrder,
                 )
 
                 Spacer(Modifier.height(8.dp))
@@ -284,12 +293,19 @@ fun HomeScreen(
                         hasQuery = query.isNotEmpty() || selected != null,
                         backdrop = backdrop,
                         onAdd = onAddEvent,
+                        onClearFilter = {
+                            viewModel.setSearch("")
+                            viewModel.selectCategory(null)
+                        },
                     )
                 } else {
                     val cardsById = remember(displayCards) { displayCards.associateBy { it.event.id } }
                     val displayIds = remember(displayCards) { displayCards.map { it.event.id } }
                     LaunchedEffect(displayIds) { dragController.updateBase(displayIds) }
                     dragController.onDrop = viewModel::reorderCards
+                    dragController.onSwap = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
                     val orderedCards = (dragController.orderIds ?: displayIds).mapNotNull { cardsById[it] }
 
                     Box(
@@ -297,17 +313,21 @@ fun HomeScreen(
                             .fillMaxWidth()
                             .weight(1f)
                             .onGloballyPositioned { containerCoordinates.value = it }
-                            .pointerInput(dragController, haptics, density) {
+                            .pointerInput(dragController, haptics, density, bottomInset) {
                                 val swapHysteresisPx = with(density) { 18.dp.toPx() }
-                                val autoScrollThresholdPx = with(density) { 52.dp.toPx() }
+                                val autoScrollTopPx = with(density) { 52.dp.toPx() }
+                                val autoScrollBottomPx = with(density) { (110.dp + bottomInset).toPx() }
                                 val autoScrollMaxPxPerSec = with(density) { 540.dp.toPx() }
                                 dragController.configureMetrics(
                                     swapHysteresisPx = swapHysteresisPx,
-                                    autoScrollThresholdPx = autoScrollThresholdPx,
+                                    autoScrollTopThresholdPx = autoScrollTopPx,
+                                    autoScrollBottomThresholdPx = autoScrollBottomPx,
                                     autoScrollMaxPxPerSec = autoScrollMaxPxPerSec,
                                 )
                                 awaitEachGesture {
                                     val down = awaitFirstDown(requireUnconsumed = false)
+                                    // 正在落位或刚触停惯性滑动时不进入长按拖拽，避免误触
+                                    if (down.isConsumed || dragController.settling) return@awaitEachGesture
                                     val longPress = awaitLongPressOrNull(down) ?: return@awaitEachGesture
                                     val picked = hitTestVisibleCard(
                                         containerPos = longPress.position,
@@ -355,7 +375,7 @@ fun HomeScreen(
                                 .fillMaxSize()
                                 .layerBackdrop(listBackdrop),
                             contentPadding = PaddingValues(
-                                start = 22.dp, end = 22.dp, top = 4.dp, bottom = 130.dp,
+                                start = 22.dp, end = 22.dp, top = 4.dp, bottom = bottomInset + 116.dp,
                             ),
                             verticalItemSpacing = if (cardMode) 12.dp else 10.dp,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -463,7 +483,7 @@ private fun SearchField(
             Box(Modifier.weight(1f)) {
                 if (value.isEmpty()) {
                     Text(
-                        "搜索记录、备注...",
+                        "搜索事件、分类、备注...",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.outline,
                     )
@@ -506,7 +526,9 @@ private fun SearchField(
 private fun CategoryChipsRow(
     categories: List<CategoryEntity>,
     selectedId: Long?,
+    hasCustomSort: Boolean,
     onSelect: (Long?) -> Unit,
+    onResetSort: () -> Unit,
 ) {
     LazyRow(
         contentPadding = PaddingValues(horizontal = 22.dp),
@@ -526,6 +548,15 @@ private fun CategoryChipsRow(
                 dotColor = colorOf(category.color),
                 onClick = { onSelect(category.id) },
             )
+        }
+        if (hasCustomSort) {
+            item(key = "reset-sort") {
+                CategoryChip(
+                    label = "恢复默认排序",
+                    selected = false,
+                    onClick = onResetSort,
+                )
+            }
         }
     }
 }
@@ -577,7 +608,7 @@ private fun CategoryChip(
 private fun EventRow(
     card: EventCard,
     categories: List<CategoryEntity>,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     glassLift: Float = 0f,
     glassLiftProvider: (() -> Float)? = null,
@@ -719,7 +750,7 @@ private fun EventRow(
 private fun EventGridCard(
     card: EventCard,
     categories: List<CategoryEntity>,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     glassLift: Float = 0f,
     glassLiftProvider: (() -> Float)? = null,
@@ -846,11 +877,12 @@ private fun EventGridCard(
     }
 }
 
-/** 卡片脚注：农历事件显示农历，其余显示目标公历日期 */
+/** 卡片脚注：农历事件显示农历（使用目标日实际所属农历年），其余显示目标公历日期 */
 private fun gridDateTextOf(card: EventCard): String {
     val d = card.nextDate
     return if (card.event.isLunar) {
-        "农历 " + DateEngine.lunarMonthDayText(card.event.lunarMonth, card.event.lunarDay, d.year)
+        val lunarYear = DateEngine.toLunar(d).first
+        "农历 " + DateEngine.lunarMonthDayText(card.event.lunarMonth, card.event.lunarDay, lunarYear)
     } else {
         "%d年%02d月%02d日".format(d.year, d.monthValue, d.dayOfMonth)
     }
@@ -869,6 +901,7 @@ private fun EmptyHint(
     hasQuery: Boolean,
     backdrop: Backdrop?,
     onAdd: () -> Unit,
+    onClearFilter: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -892,8 +925,20 @@ private fun EmptyHint(
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier.padding(horizontal = 36.dp),
         )
-        if (!hasQuery) {
-            Spacer(Modifier.height(26.dp))
+        Spacer(Modifier.height(26.dp))
+        if (hasQuery) {
+            GlassPillButton(
+                onClick = onClearFilter,
+                material = GlassButtonMaterial.Clear,
+                backdrop = backdrop,
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+            ) {
+                Text(
+                    "清除筛选条件",
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        } else {
             GlassPillButton(
                 onClick = onAdd,
                 material = GlassButtonMaterial.Tinted,
@@ -1040,6 +1085,8 @@ private class CardDragController(
 
     /** 拖动排序提交回调（参数为可见卡片的新顺序） */
     var onDrop: ((List<Long>) -> Unit)? = null
+    /** 卡片发生换位时的震动/反馈回调 */
+    var onSwap: (() -> Unit)? = null
 
     private var baseIds: List<Long> = emptyList()
     private var grabOffset = Offset.Zero
@@ -1048,7 +1095,8 @@ private class CardDragController(
     private var autoScrollJob: Job? = null
 
     private var swapHysteresisPx = 48f
-    private var autoScrollThresholdPx = 140f
+    private var autoScrollTopThresholdPx = 140f
+    private var autoScrollBottomThresholdPx = 280f
     private var autoScrollMaxPxPerSec = 1400f
     private var lastSwapTargetKey: Long? = null
     private var lastSwapPointer = Offset.Zero
@@ -1060,11 +1108,13 @@ private class CardDragController(
 
     fun configureMetrics(
         swapHysteresisPx: Float,
-        autoScrollThresholdPx: Float,
+        autoScrollTopThresholdPx: Float,
+        autoScrollBottomThresholdPx: Float,
         autoScrollMaxPxPerSec: Float,
     ) {
         this.swapHysteresisPx = swapHysteresisPx
-        this.autoScrollThresholdPx = autoScrollThresholdPx
+        this.autoScrollTopThresholdPx = autoScrollTopThresholdPx
+        this.autoScrollBottomThresholdPx = autoScrollBottomThresholdPx
         this.autoScrollMaxPxPerSec = autoScrollMaxPxPerSec
     }
 
@@ -1156,13 +1206,14 @@ private class CardDragController(
         lastSwapPointer = pointer
         orderIds = next
         gridState.requestScrollToItem(anchorIndex, anchorOffset)
+        onSwap?.invoke()
     }
 
     fun end() = settle(commit = true)
 
     fun cancel() = settle(commit = false)
 
-    /** 拖到网格上/下边缘时按帧时间平滑连续滚动 */
+    /** 拖到网格上/下边缘（避让底栏高度）时按帧时间平滑连续滚动 */
     private fun startAutoScroll() {
         autoScrollJob?.cancel()
         autoScrollJob = scope.launch {
@@ -1175,11 +1226,12 @@ private class CardDragController(
 
                 val viewport = gridState.layoutInfo.viewportSize
                 if (viewport.height <= 0) continue
-                val threshold = autoScrollThresholdPx
+                val topTh = autoScrollTopThresholdPx
+                val botTh = autoScrollBottomThresholdPx.coerceAtMost(viewport.height * 0.45f)
                 val ratio = when {
-                    pointer.y < threshold -> -((threshold - pointer.y) / threshold).coerceIn(0f, 1f)
-                    pointer.y > viewport.height - threshold ->
-                        ((pointer.y - (viewport.height - threshold)) / threshold).coerceIn(0f, 1f)
+                    pointer.y < topTh -> -((topTh - pointer.y) / topTh).coerceIn(0f, 1f)
+                    pointer.y > viewport.height - botTh ->
+                        ((pointer.y - (viewport.height - botTh)) / botTh).coerceIn(0f, 1f)
                     else -> 0f
                 }
                 if (ratio != 0f) {
@@ -1266,7 +1318,7 @@ private fun CardDragOverlay(
                 EventGridCard(
                     card = card,
                     categories = categories,
-                    onClick = {},
+                    onClick = null,
                     glassLiftProvider = { controller.lift },
                     glass = true,
                 )
@@ -1274,7 +1326,7 @@ private fun CardDragOverlay(
                 EventRow(
                     card = card,
                     categories = categories,
-                    onClick = {},
+                    onClick = null,
                     glassLiftProvider = { controller.lift },
                     glass = true,
                 )

@@ -39,6 +39,7 @@ import androidx.compose.ui.window.Dialog
 import com.ailisi.jinianri.ui.liquid.GlassButtonMaterial
 import com.ailisi.jinianri.ui.liquid.GlassDialogSurface
 import com.ailisi.jinianri.ui.liquid.GlassPillButton
+import com.ailisi.jinianri.ui.components.readableCategoryColor
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -164,7 +165,7 @@ fun SolarDatePickerDialog(
                                                 } else FontWeight.Normal,
                                                 color = when {
                                                     isSelected -> MaterialTheme.colorScheme.onPrimary
-                                                    isToday -> MaterialTheme.colorScheme.primary
+                                                    isToday -> readableCategoryColor(MaterialTheme.colorScheme.primary)
                                                     else -> MaterialTheme.colorScheme.onSurface
                                                 },
                                             )
@@ -186,7 +187,7 @@ fun SolarDatePickerDialog(
                     Text(
                         "${selectedDate.year}年${selectedDate.monthValue}月${selectedDate.dayOfMonth}日",
                         style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = readableCategoryColor(MaterialTheme.colorScheme.primary),
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(onClick = onDismiss) { Text("取消") }

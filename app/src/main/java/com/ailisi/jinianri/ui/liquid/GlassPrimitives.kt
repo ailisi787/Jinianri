@@ -43,6 +43,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -126,7 +128,7 @@ fun Modifier.liquidGlassToolbar(
     effects = {
         vibrancy()
         blur(10f.dp.toPx())
-        lens(14f.dp.toPx(), 16f.dp.toPx(), chromaticAberration = true)
+        lens(10f.dp.toPx(), 12f.dp.toPx(), chromaticAberration = false)
     },
     highlight = { Highlight.Default.copy(alpha = 0.44f) },
     shadow = { Shadow(radius = 16.dp, alpha = 0.10f) },
@@ -176,9 +178,9 @@ fun GlassPillButton(
                         vibrancy()
                         blur(lerp(8f, 3f, pressProgress).dp.toPx())
                         lens(
-                            lerp(14f, 20f, pressProgress).dp.toPx(),
-                            lerp(14f, 22f, pressProgress).dp.toPx(),
-                            chromaticAberration = material == GlassButtonMaterial.Clear,
+                            lerp(10f, 16f, pressProgress).dp.toPx(),
+                            lerp(11f, 18f, pressProgress).dp.toPx(),
+                            chromaticAberration = false,
                         )
                     },
                     highlight = {
@@ -287,6 +289,7 @@ fun GlassSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    val haptics = LocalHapticFeedback.current
     val primary = MaterialTheme.colorScheme.primary
     val trackColor by animateColorAsState(
         targetValue = if (checked) primary else AppSoft,
@@ -315,7 +318,10 @@ fun GlassSwitch(
                 value = checked,
                 enabled = enabled,
                 role = Role.Switch,
-                onValueChange = onCheckedChange,
+                onValueChange = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onCheckedChange(it)
+                },
             )
             .padding(3.dp),
         contentAlignment = Alignment.CenterStart,

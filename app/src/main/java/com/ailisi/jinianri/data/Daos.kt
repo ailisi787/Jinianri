@@ -13,6 +13,9 @@ interface EventDao {
     @Query("SELECT * FROM events ORDER BY dateEpochDay ASC")
     fun observeAll(): Flow<List<EventEntity>>
 
+    @Query("SELECT * FROM events ORDER BY dateEpochDay ASC")
+    suspend fun all(): List<EventEntity>
+
     @Query("SELECT * FROM events WHERE id = :id")
     suspend fun byId(id: Long): EventEntity?
 
@@ -42,6 +45,13 @@ interface EventDao {
     /** 当前最大自定义顺序；全为 null（自动排序）时返回 null */
     @Query("SELECT MAX(sortOrder) FROM events")
     suspend fun maxSortOrder(): Int?
+
+    /** 清空所有自定义排序，恢复默认按最近日期排列 */
+    @Query("UPDATE events SET sortOrder = NULL, updatedAt = :now WHERE sortOrder IS NOT NULL")
+    suspend fun clearSortOrder(now: Long)
+
+    @Query("DELETE FROM events")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -93,6 +103,9 @@ interface CategoryDao {
 
     @Query("SELECT COUNT(*) FROM categories")
     suspend fun count(): Int
+
+    @Query("DELETE FROM categories WHERE isSystem = 0")
+    suspend fun deleteAllNonSystem()
 
     /** 把该分类下的事件移到未分类（categoryId = null），再删除分类 */
     @Transaction

@@ -10,6 +10,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -126,11 +128,14 @@ class PeriodReminderWorker(
     companion object {
         const val PREFS_NAME = "jinianri_ui"
         private const val WORK_NAME = "jinianri_period_reminder_check"
+        private const val IMMEDIATE_WORK_NAME = "jinianri_period_reminder_check_now"
+
+        fun markerKeyOf(eventId: Long): String = "period_mark_$eventId"
 
         /** 通知 PendingIntent 的 request code 命名空间，避开事件提醒 */
         private const val REQUEST_CODE_OFFSET = 700_000L
 
-        /** 每天 09:00 检查一次，与事件提醒同一时间点 */
+        /** 每天 09:00 检查一次；用 KEEP 保持首次校准后的周期基准点，不随冷启动漂移 */
         fun schedule(context: Context) {
             val now = java.util.Calendar.getInstance()
             val target = java.util.Calendar.getInstance().apply {
@@ -152,7 +157,16 @@ class PeriodReminderWorker(
 
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 WORK_NAME,
-                ExistingPeriodicWorkPolicy.UPDATE,
+                ExistingPeriodicWorkPolicy.KEEP,
+                request,
+            )
+        }
+
+        fun checkSoon(context: Context) {
+            val request = OneTimeWorkRequestBuilder<PeriodReminderWorker>().build()
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                IMMEDIATE_WORK_NAME,
+                ExistingWorkPolicy.REPLACE,
                 request,
             )
         }

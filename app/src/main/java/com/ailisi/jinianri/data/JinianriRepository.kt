@@ -27,13 +27,15 @@ class JinianriRepository(private val db: JinianriDatabase) {    fun observeEvent
      */
     suspend fun importFestivals(events: List<EventEntity>): Int {
         if (events.isEmpty()) return 0
-        val categoryId = ensureFestivalCategoryId()
-        val maxOrder = db.events().maxSortOrder()
-        val ordered = events.mapIndexed { index, event ->
-            event.copy(categoryId = categoryId, sortOrder = maxOrder?.plus(index + 1))
+        return db.withTransaction {
+            val categoryId = ensureFestivalCategoryId()
+            val maxOrder = db.events().maxSortOrder()
+            val ordered = events.mapIndexed { index, event ->
+                event.copy(categoryId = categoryId, sortOrder = maxOrder?.plus(index + 1))
+            }
+            db.events().insertAll(ordered)
+            ordered.size
         }
-        db.events().insertAll(ordered)
-        return ordered.size
     }
 
     /** 「节日」分类的 id：已有同名分类就复用（用户在分类管理里改过色也保留），否则新建 */
@@ -53,6 +55,7 @@ class JinianriRepository(private val db: JinianriDatabase) {    fun observeEvent
 
     suspend fun updateEvent(event: EventEntity) = db.events().update(event.copy(updatedAt = System.currentTimeMillis()))
     suspend fun updateEvents(events: List<EventEntity>) = db.events().updateAll(events)
+    suspend fun resetSortOrder() = db.events().clearSortOrder(now())
     suspend fun deleteEvent(event: EventEntity) = db.events().delete(event)
 
     suspend fun addCategory(category: CategoryEntity): Long {
@@ -80,6 +83,141 @@ class JinianriRepository(private val db: JinianriDatabase) {    fun observeEvent
 
     suspend fun periodCycles(eventId: Long): List<PeriodCycleEntity> =
         db.periodCycles().byEvent(eventId)
+
+    /** 在单个事务内同时创建经期事件与第一条周期记录，杜绝孤立无周期记录的经期条目 */
+    suspend fun addPeriodEventWithFirstCycle(event: EventEntity, startEpochDay: Long): Long =
+        db.withTransaction {
+            val id = addEvent(event.copy(dateEpochDay = startEpochDay))
+            db.periodCycles().insert(
+                PeriodCycleEntity(eventId = id, startEpochDay = startEpochDay, updatedAt = now())
+            )
+            id
+        }
+
+    /** 导出全库备份快照 */
+    suspend fun exportBackup(): JinianriBackup = db.withTransaction {
+        BackupCodec.fromEntities(
+            categories = db.categories().all(),
+            events = db.events().all(),
+            cycles = db.periodCycles().all(),
+            exportedAt = now(),
+        )
+    }
+
+    /**
+     * 恢复本地备份。
+     * @param replaceExisting true = 清空后完全恢复；false = 保留当前数据，合并并去重导入
+     * @return 实际导入的事件数
+     */
+    suspend fun restoreBackup(backup: JinianriBackup, replaceExisting: Boolean): Int =
+        db.withTransaction {
+            if (replaceExisting) {
+                db.events().deleteAll()
+                db.categories().deleteAllNonSystem()
+            }
+            val currentCats = db.categories().all()
+            val catByName = currentCats.associateBy { it.name }.toMutableMap()
+            var nextCatOrder = currentCats.maxOfOrNull { it.sortOrder } ?: 0
+            val catIdMap = HashMap<Long, Long>()
+
+            backup.categories.forEach { bCat ->
+                if (bCat.isSystem) {
+                    catIdMap[bCat.id] = JinianriDatabase.UNCATEGORIZED_ID
+                } else {
+                    val existing = catByName[bCat.name]
+                    if (existing != null) {
+                        catIdMap[bCat.id] = existing.id
+                    } else {
+                        nextCatOrder++
+                        val insertedId = db.categories().insert(
+                            CategoryEntity(
+                                name = bCat.name,
+                                color = bCat.color,
+                                icon = bCat.icon,
+                                sortOrder = nextCatOrder,
+                                isSystem = false,
+                            )
+                        )
+                        val entity = CategoryEntity(insertedId, bCat.name, bCat.color, bCat.icon, nextCatOrder, false)
+                        catByName[bCat.name] = entity
+                        catIdMap[bCat.id] = insertedId
+                    }
+                }
+            }
+
+            val existingEvents = db.events().all()
+            var maxOrder = db.events().maxSortOrder()
+            val eventIdMap = HashMap<Long, Long>()
+            var importedCount = 0
+
+            backup.events.forEach { bEv ->
+                val mappedCategoryId = bEv.categoryId?.let { catIdMap[it] }
+                val duplicate = if (replaceExisting) null else existingEvents.firstOrNull { ex ->
+                    ex.title == bEv.title &&
+                        ex.dateEpochDay == bEv.dateEpochDay &&
+                        ex.kind == bEv.kind &&
+                        ex.isLunar == bEv.isLunar &&
+                        ex.lunarMonth == bEv.lunarMonth &&
+                        ex.lunarDay == bEv.lunarDay &&
+                        ex.rule == bEv.rule
+                }
+                if (duplicate != null) {
+                    eventIdMap[bEv.id] = duplicate.id
+                } else {
+                    val order = if (replaceExisting) bEv.sortOrder else maxOrder?.let { it + 1 }?.also { maxOrder = it }
+                    val ts = now()
+                    val newEventId = db.events().insert(
+                        EventEntity(
+                            title = bEv.title,
+                            dateEpochDay = bEv.dateEpochDay,
+                            isLunar = bEv.isLunar,
+                            lunarMonth = bEv.lunarMonth,
+                            lunarDay = bEv.lunarDay,
+                            rule = bEv.rule,
+                            repeatYearly = bEv.repeatYearly,
+                            countUp = bEv.countUp,
+                            categoryId = mappedCategoryId,
+                            sortOrder = order,
+                            iconKey = bEv.iconKey,
+                            remindDaysBefore = bEv.remindDaysBefore,
+                            note = bEv.note,
+                            kind = bEv.kind,
+                            cycleLengthDays = bEv.cycleLengthDays,
+                            periodLengthDays = bEv.periodLengthDays,
+                            createdAt = if (bEv.createdAt > 0) bEv.createdAt else ts,
+                            updatedAt = ts,
+                        )
+                    )
+                    eventIdMap[bEv.id] = newEventId
+                    importedCount++
+                }
+            }
+
+            val existingCyclesByEvent = db.periodCycles().all().groupBy { it.eventId }
+            val updatedPeriodEvents = HashSet<Long>()
+            backup.periodCycles.forEach { bCycle ->
+                val mappedEventId = eventIdMap[bCycle.eventId] ?: return@forEach
+                val alreadyHasStart = existingCyclesByEvent[mappedEventId]
+                    .orEmpty()
+                    .any { it.startEpochDay == bCycle.startEpochDay }
+                if (!alreadyHasStart) {
+                    val ts = now()
+                    db.periodCycles().insert(
+                        PeriodCycleEntity(
+                            eventId = mappedEventId,
+                            startEpochDay = bCycle.startEpochDay,
+                            endEpochDay = bCycle.endEpochDay,
+                            note = bCycle.note,
+                            createdAt = if (bCycle.createdAt > 0) bCycle.createdAt else ts,
+                            updatedAt = ts,
+                        )
+                    )
+                    updatedPeriodEvents.add(mappedEventId)
+                }
+            }
+            updatedPeriodEvents.forEach { syncEventDate(it) }
+            importedCount
+        }
 
     /** 写入一条经期记录，并把所属事件的日期同步为最近一次开始日 */
     suspend fun addPeriodCycle(cycle: PeriodCycleEntity): Long = db.withTransaction {

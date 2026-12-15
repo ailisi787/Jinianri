@@ -35,9 +35,11 @@ data class Festival(
         else -> null
     }
 
-    /** 从 [today] 起的下一次发生日（今年已过则取明年） */
-    fun nextDate(today: LocalDate): LocalDate? =
-        dateInYear(today.year)?.takeIf { !it.isBefore(today) } ?: dateInYear(today.year + 1)
+    /** 从 [today] 起的下一次发生日（今年已过则取明年；农历节日按当前农历年推进，避免春节前跳过腊八/小年/除夕） */
+    fun nextDate(today: LocalDate): LocalDate? = when {
+        lunar != null -> DateEngine.nextLunarOccurrence(lunar.first, lunar.second, today)
+        else -> dateInYear(today.year)?.takeIf { !it.isBefore(today) } ?: dateInYear(today.year + 1)
+    }
 
     /** 日期文案，如「公历 5月1日」「农历五月初五」「二十四节气」 */
     fun dateText(year: Int): String = when {
@@ -61,12 +63,19 @@ data class Festival(
     )
 
     /** 既有事件是否就是这个节日（用于显示「已导入」，避免重复导入） */
-    fun matches(event: EventEntity): Boolean =
-        event.title == name &&
-            event.rule == rule &&
-            event.isLunar == (lunar != null) &&
-            event.lunarMonth == (lunar?.first ?: 0) &&
-            event.lunarDay == (lunar?.second ?: 0)
+    fun matches(event: EventEntity): Boolean {
+        if (event.title != name || event.rule != rule || event.isLunar != (lunar != null)) {
+            return false
+        }
+        if (lunar != null) {
+            return event.lunarMonth == lunar.first && event.lunarDay == lunar.second
+        }
+        if (solar != null && rule.isEmpty()) {
+            val d = LocalDate.ofEpochDay(event.dateEpochDay)
+            return event.repeatYearly && d.monthValue == solar.first && d.dayOfMonth == solar.second
+        }
+        return true
+    }
 }
 
 /** 导入页里的一个分组 */

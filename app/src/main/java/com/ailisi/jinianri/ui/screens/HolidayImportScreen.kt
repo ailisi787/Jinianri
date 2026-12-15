@@ -38,7 +38,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -170,9 +172,13 @@ fun HolidayImportScreen(
             }
 
                 val hasChosen = chosen.isNotEmpty()
+                var importing by remember { mutableStateOf(false) }
                 GlassPillButton(
                     onClick = {
+                        if (importing) return@GlassPillButton
+                        importing = true
                         viewModel.importFestivals(chosen) { count ->
+                            importing = false
                             Toast.makeText(
                                 context,
                                 if (count > 0) "已导入 $count 个节日" else "没有可导入的节日",
@@ -181,7 +187,7 @@ fun HolidayImportScreen(
                             onBack()
                         }
                     },
-                    enabled = hasChosen,
+                    enabled = hasChosen && !importing,
                     material = if (hasChosen) GlassButtonMaterial.Tinted else GlassButtonMaterial.Clear,
                     backdrop = actionBackdrop,
                     contentColor = if (hasChosen) MaterialTheme.colorScheme.onPrimary else AppMuted,
