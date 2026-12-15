@@ -325,18 +325,20 @@ fun HomeScreen(
                                     autoScrollMaxPxPerSec = autoScrollMaxPxPerSec,
                                 )
                                 awaitEachGesture {
-                                    // 在 Initial 阶段先采集惯性滚动状态，再越过当前 DOWN 的 Main 阶段：
-                                    // 卡片的 clickable 会在 Main 消费 DOWN 本身，若直接检查 down.isConsumed 会把正常卡片长按全部拦掉。
+                                    // 在 Initial 阶段先采集惯性滚动状态与消费标记，再越过当前 DOWN 的 Main 阶段：
+                                    // Compose 的 PointerInputChange 在三阶段间是同一可变实例，必须提前快照 isConsumed，
+                                    // 否则卡片 clickable 在 Main 消费后会让 downInitial.isConsumed 也变成 true。
                                     val downInitial = awaitFirstDown(
                                         requireUnconsumed = false,
                                         pass = PointerEventPass.Initial,
                                     )
                                     val wasScrolling = gridState.isScrollInProgress
+                                    val wasInitialConsumed = downInitial.isConsumed
                                     val downMain = awaitPointerEvent(PointerEventPass.Main)
                                         .changes
                                         .firstOrNull { it.id == downInitial.id }
                                         ?: return@awaitEachGesture
-                                    if (wasScrolling || downInitial.isConsumed || dragController.settling || !downMain.pressed) {
+                                    if (wasScrolling || wasInitialConsumed || dragController.settling || !downMain.pressed) {
                                         return@awaitEachGesture
                                     }
                                     val longPress = awaitLongPressOrNull(downMain) ?: return@awaitEachGesture
